@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Toma</title>
+<style>
+:root{--bg:#d6d4ce;--bg2:#ecebe6;--ink:#26272a;--edge:#4a5560;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#202225;--bg2:#33363a;--ink:#ecebe8;--edge:#8e9aa6}}
+:root[data-theme="dark"]{--bg:#202225;--bg2:#33363a;--ink:#ecebe8;--edge:#8e9aa6}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 40%,var(--bg2),var(--bg));color:var(--ink);font-family:system-ui,"Segoe UI",Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{position:fixed;inset:0}#cv canvas{display:block;touch-action:none}
+#cap{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 12px);text-align:center;font-size:clamp(20px,4.5vw,30px);font-weight:600;padding:0 16px;min-height:2.4em;z-index:5;pointer-events:none}
+#bar{position:fixed;left:0;bottom:0;height:8px;background:var(--edge);width:0;z-index:5}
+#start,#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:var(--bg);z-index:9;text-align:center;padding:24px}
+#end{display:none}
+button.big{font:inherit;font-size:28px;font-weight:600;padding:16px 48px;border-radius:12px;border:0;background:var(--edge);color:#fff;cursor:pointer}
+button.big:disabled{opacity:.5}
+textarea{width:min(90vw,640px);height:160px;font:12px monospace;user-select:text;-webkit-user-select:text}
+details{max-width:90vw}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--bg);z-index:9;text-align:center;padding:24px}
+.ov.show{display:flex}
+.opt{font:inherit;font-size:20px;padding:12px 20px;border-radius:10px;border:2px solid var(--edge);background:transparent;color:var(--ink);cursor:pointer}
+.opt.sel{background:var(--edge);color:#fff}
+#panel label{display:block;font-size:18px}
+#panel select{font:inherit;font-size:18px;margin-left:8px}
+#q{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:6;display:none;flex-direction:column;align-items:center}
+#q.show{display:flex}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(92vw,520px)}
+.em{font-size:clamp(44px,12vw,70px);padding:8px;line-height:1.1;border-radius:16px;border:3px solid transparent;background:color-mix(in srgb,var(--bg2) 85%,transparent);cursor:pointer}
+.em.sel{border-color:var(--edge);transform:scale(1.07)}
+#mic{width:112px;height:112px;border-radius:50%;border:0;background:#b3262b;color:#fff;font-size:44px;cursor:pointer}
+#mic.rec{animation:rp 1s infinite}@keyframes rp{50%{box-shadow:0 0 0 18px rgba(179,38,43,.3)}}
+#pcard{position:relative;width:min(80vw,320px);height:200px;border-radius:20px;background:#c9d6df;box-shadow:0 10px 24px rgba(0,0,0,.3);transition:background .3s}
+.pb{position:absolute;top:65px;width:70px;height:70px;border:0;cursor:pointer;box-shadow:0 4px 6px rgba(0,0,0,.3)}
+#pc{left:36px;border-radius:50%;background:#d9688a}#ps{right:36px;border-radius:8px;background:#3a9a98}
+.hl{outline:6px solid #ffb43a;outline-offset:4px}
+.wig{animation:wig .5s 3}@keyframes wig{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+#end a{color:var(--ink);font-size:18px;display:block;margin:6px}
+#rv{position:fixed;top:0;left:0;right:0;z-index:30;display:none;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;padding-top:calc(env(safe-area-inset-top,0px) + 8px);background:var(--bg2);border-bottom:1px solid color-mix(in srgb,var(--ink) 20%,transparent);font-size:14px}
+#rv b{font-size:15px;margin-right:6px}#rv label{display:flex;align-items:center;gap:6px}
+#rv select,#rv button,#showc{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--bg);color:var(--ink);cursor:pointer}
+#rv .sp{flex:1}#rv a{color:var(--ink);text-decoration:underline;cursor:pointer}
+#showc{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:30;display:none}
+#script{justify-content:flex-start;overflow:auto;padding-top:100px;text-align:left;align-items:stretch}
+#script p{margin:6px 0}#script code{font-weight:700}
+</style>
+</head>
+<body>
+<div id="rv"><b>Study reviewer</b>
+<label>Condition <select id="rc"><option value="1">1 · Explore only</option><option value="2">2 · Unrelated demo</option><option value="3">3 · Purpose told</option></select></label>
+<label id="rd" style="display:none">Demo <select id="dsel"><option value="0">sound (red button)</option><option value="1">morph (blue cube)</option><option value="2">light (green pyramid)</option><option value="3">color (slider)</option><option value="4">fins (yellow dial)</option><option value="5">hop (purple ball)</option></select></label>
+<label>Step <select id="rs"></select></label>
+<button id="bp">Previous</button><button id="br">Replay</button><button id="bn">Next</button>
+<span class="sp"></span><button id="bf">Full screen</button><button id="bh">Hide controls</button>
+<a id="sc">Recording script</a><a id="pvl" target="_blank" rel="noopener">Participant view</a></div>
+<button id="showc">Show controls</button>
+<button class="big" id="dn" style="display:none;position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);left:50%;transform:translateX(-50%);z-index:8">✅ Done</button>
+<div id="script" class="ov"><h2 style="margin:0">Recording script</h2><div id="slist"></div><button class="opt" id="sx">Close</button></div>
+<div id="start" style="display:none"><h1 style="margin:0">Ready to play?</h1><button class="big" id="go2">Start</button></div>
+<div id="prac" class="ov"><div id="pcard"><button class="pb" id="pc" aria-label="pink circle"></button><button class="pb" id="ps" aria-label="teal square"></button></div></div>
+<div id="q"><div id="grid"></div><button id="mic" aria-label="record">🎤</button></div>
+<div id="cap"></div><div id="bar"></div><div id="cv"></div>
+<div id="end"><h1 style="margin:0">All done! Great playing!</h1>
+<details><summary>Researcher data</summary><a id="dl" download="toma-data.json">Download data (JSON)</a><div id="recs"></div></details></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ===== CONFIG ===== */
+const CFG={idleSeconds:15,graceSeconds:10,quietButtonSeconds:60,maxSeconds:300,effectMs:2000,holdMs:500,objectName:"toma",
+  purpose:"A toma is for throwing balls.",launchMs:3000,speak:true,
+  pretend:"Pretend a ball is stuck on the other side of a river. What would help you get it? Tap one."};
+/* Your recorded instructions: put a URL for each key; any key left empty falls back to the browser voice.
+   keys: prac_intro prac_try prac_done intro intro_purpose watch see play done_prompt q_for q_pretend q_similar thanks */
+const AUDIO={};
+/* link hash skips the panel: #c2d1 = condition 2, demo function 1 (c1-c3, d0-d5); add "skip" to skip the practice box. */
+const FN=["sound","morph","light","color","fins","hop","launch"];
+/* 0 red button tap | 1 blue cube tap | 2 green pyramid hold | 3 slider drag | 4 yellow dial twist | 5 purple ball double-tap | 6 orange lever pull */
+let COND=1,DEMO=0,SKIP=false;
+let gen=0;const $=id=>document.getElementById(id),cap=$("cap"),wait=ms=>{const g=gen;return new Promise(r=>setTimeout(()=>{if(g===gen)r()},ms))};
+const log=[],found=new Set();let t0=0,phase="intro",ac=null;
+const L=(type,x)=>log.push(Object.assign({t:Math.round(performance.now()-t0),phase,type},x));
+function say(t){cap.textContent=t;if(CFG.speak&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;speechSynthesis.speak(u)}catch(e){}}}
+
+/* ===== scene ===== */
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;
+$("cv").appendChild(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.1,100);
+S.add(new THREE.HemisphereLight(0xffffff,0x8a8a8a,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(4,8,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});S.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.3}));ground.rotation.x=-Math.PI/2;ground.position.y=-.75;ground.receiveShadow=true;S.add(ground);
+const G=new THREE.Group();S.add(G);
+const lamp=new THREE.PointLight(0xffd966,0,9);G.add(lamp);
+const M=(c,r,m)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m||0});
+const pvc=M(0xe8e6de,.55),metal=M(0x9aa0a3,.4,.6),dark=M(0x303338,.5,.3),hubM=M(0xffffff,.5);
+const setHue=v=>hubM.color.setHSL(v,.38,.46);setHue(262/360);
+function mk(g,m,p,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const cylX=(r,l)=>new THREE.CylinderGeometry(r,r,l,32).rotateZ(Math.PI/2);
+
+/* hub */
+const hubBox=mk(new THREE.BoxGeometry(1.4,1.4,1.4),hubM,G),hubBall=mk(new THREE.SphereGeometry(.95,40,28),hubM,G);hubBall.visible=false;
+[.5,-.5].forEach(y=>mk(new THREE.BoxGeometry(1.46,.06,1.46),dark,G,0,y,0));
+
+/* four telescoping arms */
+const ARM=[0,Math.PI,-Math.PI/2,Math.PI/2].map((a,i)=>{
+  const g=new THREE.Group();g.rotation.y=a;G.add(g);
+  const sleeve=mk(cylX(.34,1),metal,g,1.25,0,0);sleeve.scale.x=1.1;
+  mk(cylX(.355,.14),M(0x2a8f8f,.6),g,1.0,0,0);
+  mk(cylX(.36,.1),dark,g,1.82,0,0);
+  const inner=mk(cylX(.25,1),pvc,g);inner.userData={kind:"pipe",arm:i};
+  const tip=new THREE.Group();g.add(tip);
+  const o={g,inner,tip,e:0};o.upd=()=>{const T=2.5+o.e;inner.scale.x=T-.9;inner.position.x=(.9+T)/2;tip.position.x=T};
+  return o});
+const tag=(o,k,fn)=>{o.userData={kind:k,fn};return o};
+/* arm 0 (+x): green pyramid, hold */
+const pyr=tag(mk(new THREE.ConeGeometry(.45,.85,4).rotateZ(-Math.PI/2),M(0x2f7a4a,.45),ARM[0].tip,.4),"hold",2);
+/* arm 1 (-x): blue cube, tap */
+const cube=tag(mk(new THREE.BoxGeometry(.65,.65,.65),M(0x2c5aa0,.4),ARM[1].tip,.32),"tap",1);
+/* arm 2 (+z): red push button, tap */
+mk(cylX(.43,.2),dark,ARM[2].tip,.1);
+const dome=tag(mk(new THREE.SphereGeometry(.33,28,20),M(0xb3262b,.3),ARM[2].tip,.28),"tap",0);
+/* arm 3 (-z): slider crossbar */
+const track=mk(new THREE.BoxGeometry(.18,.16,2.5),dark,ARM[3].tip,.2);track.userData={kind:"slider"};
+const knob=mk(new THREE.SphereGeometry(.27,24,18),M(0xd0d3d5,.3,.8),ARM[3].tip,.3);knob.userData={kind:"slider"};
+for(let k=-4;k<=4;k++)mk(new THREE.BoxGeometry(.05,.06,.03),pvc,ARM[3].tip,.02,.1,k*.28);
+
+/* top: yellow dial (twist), purple ball (double-tap), orange lever (pull) */
+const dial=new THREE.Group();dial.position.set(0,.78,-.3);G.add(dial);
+const dd=mk(new THREE.CylinderGeometry(.34,.34,.16,32),M(0xd9a81f,.35,.5),dial);dd.userData={kind:"dial"};
+const di=mk(new THREE.BoxGeometry(.1,.06,.3),dark,dial,0,.1,-.14);di.userData={kind:"dial"};
+mk(new THREE.CylinderGeometry(.07,.07,.6,16),metal,G,-.45,1.0,.35);
+const ball=tag(mk(new THREE.SphereGeometry(.3,28,20),M(0x7a4fb0,.35),G,-.45,1.45,.35),"dbl",5);
+const lev=new THREE.Group();lev.position.set(.45,.72,.35);G.add(lev);
+mk(new THREE.CylinderGeometry(.14,.14,.12,20),dark,G,.45,.7,.35);
+const stick=mk(new THREE.CylinderGeometry(.05,.05,.95,12),metal,lev,0,.48,0);stick.userData={kind:"lever"};
+const lk=mk(new THREE.SphereGeometry(.15,20,14),M(0xe0742a,.4),lev,0,.98,0);lk.userData={kind:"lever"};
+/* fins (revealed by dial) */
+const fins=new THREE.Group();G.add(fins);fins.visible=false;
+[45,135,225,315].forEach(d=>{const a=d*Math.PI/180;const f=mk(new THREE.BoxGeometry(1.1,1.2,.07),M(0x2a8f8f,.45,.4),fins,Math.cos(a)*1.25,.1,-Math.sin(a)*1.25);f.rotation.y=a})
+/* projectile */
+const shots=[0,1,2].map(()=>{const m=mk(new THREE.SphereGeometry(.3,24,18),new THREE.MeshStandardMaterial({color:0xff9a3c,emissive:0xff7a1c,emissiveIntensity:.8}),S);m.visible=false;return m});
+ARM.forEach(a=>a.upd());
+const TARGET=[dome,cube,pyr,knob,dd,ball,lk];
+
+/* ===== effects (each lasts CFG.effectMs) ===== */
+const AN={},now=()=>performance.now(),dur=i=>i===6?CFG.launchMs:CFG.effectMs,on=i=>AN[i]&&now()-AN[i]<dur(i),pr=i=>(now()-AN[i])/dur(i);
+let D=null,lastDbl=0,lastAct=0,zoomQ=0,camK=0,hueTimer,shotStart=new THREE.Vector3();
+function effect(i){
+  if(i===0){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime,d=CFG.effectMs/1000;
+    o.type="triangle";o.connect(g);g.connect(ac.destination);o.frequency.setValueAtTime(440,n);o.frequency.linearRampToValueAtTime(660,n+d/2);o.frequency.linearRampToValueAtTime(440,n+d);
+    g.gain.setValueAtTime(.25,n);g.gain.linearRampToValueAtTime(0,n+d);o.start();o.stop(n+d)}catch(e){}}
+  if(i===6)shotStart=G.localToWorld(new THREE.Vector3(.45,1.7,.35));
+  AN[i]=now();
+}
+function trigger(i,src){if(phase==="play"){const first=!found.has(i);found.add(i);L("function",{fn:FN[i],first,src})}effect(i)}
+function colorTo(v){setHue(v);clearTimeout(hueTimer);hueTimer=setTimeout(()=>{setHue(262/360);knob.position.z=0},CFG.effectMs)}
+
+(function frame(){requestAnimationFrame(frame);
+  hubBox.visible=!on(1);hubBall.visible=!!on(1);
+  lamp.intensity=on(2)?4:0;hubM.emissive.setHex(on(2)?0xffcc55:0);hubM.emissiveIntensity=on(2)?.8:0;
+  const s=on(4)?Math.sin(Math.PI*pr(4)):0;fins.visible=s>.01;fins.scale.setScalar(Math.max(s,.001));
+  G.position.y=on(5)?Math.abs(Math.sin(pr(5)*Math.PI*3))*.7:0;
+  shots.forEach((m,i)=>{const t=(now()-(AN[6]||0)-i*350)/1000,v=AN[6]&&t>=0&&t<2.3;m.visible=!!v;if(v)m.position.set(shotStart.x+(i-1)*.9*t,Math.max(shotStart.y+2.2*t-1.6*t*t,-.5),shotStart.z+2.8*t)});
+  if(!(D&&D.k==="lever"))lev.rotation.x*=.8;
+  camK+=(zoomQ-camK)*.08;if(zoomQ){G.rotation.y*=.92;G.rotation.x*=.92;ARM.forEach(a=>{a.e*=.92;a.upd()})}const bz=innerWidth/innerHeight<1?14:9.6;cam.position.set(0,3.4,bz*(1+.1*camK));cam.lookAt(0,.2-camK*1.6,0);R.render(S,cam)})();
+
+/* ===== input ===== */
+const ray=new THREE.Raycaster(),V=new THREE.Vector2(),vis=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+function pick(e){V.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(V,cam);
+  const x=ray.intersectObjects(G.children,true).find(h=>vis(h.object));return x&&x.object.userData.kind?x.object.userData:{}}
+const cv=R.domElement,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+cv.addEventListener("pointerdown",e=>{lastAct=now();if(phase!=="play"&&(AUTO||phase==="practice"))return;cv.setPointerCapture(e.pointerId);
+  const u=pick(e);D={k:u.kind||"rot",u,x:e.clientX,y:e.clientY,fired:0,ang:0};
+  L("tap",{on:D.k,fn:u.fn===undefined?null:FN[u.fn],arm:u.arm,x:Math.round(e.clientX),y:Math.round(e.clientY)});
+  if(D.k==="tap")trigger(u.fn,"user");
+  if(D.k==="dbl"){if(now()-lastDbl<400){trigger(5,"user");lastDbl=0}else lastDbl=now()}
+  if(D.k==="hold")D.ht=setTimeout(()=>trigger(2,"user"),CFG.holdMs);
+  if(D.k==="pipe"){D.e0=ARM[u.arm].e;D.sx=e.clientX;D.sy=e.clientY}
+});
+cv.addEventListener("pointermove",e=>{if(!D)return;lastAct=now();const dx=e.clientX-D.x,dy=e.clientY-D.y;
+  if(D.k==="rot"){G.rotation.y+=dx*.008;G.rotation.x=clamp(G.rotation.x+dy*.004,-.35,.5);D.moved=1}
+  if(D.k==="pipe"){const a=ARM[D.u.arm],dir=new THREE.Vector3(Math.cos(a.g.rotation.y),0,-Math.sin(a.g.rotation.y)).applyQuaternion(G.quaternion);
+    const p0=G.position.clone().project(cam),p1=G.position.clone().add(dir).project(cam),sx=(p1.x-p0.x)*innerWidth/2,sy=-(p1.y-p0.y)*innerHeight/2,len=Math.hypot(sx,sy)||1;
+    a.e=clamp(D.e0+((e.clientX-D.sx)*sx+(e.clientY-D.sy)*sy)/len/len,0,1.4);a.upd()}
+  if(D.k==="slider"){const sv=clamp(knob.position.z+dx/110,-1,1);knob.position.z=sv;if(!D.fired){trigger(3,"user");D.fired=1}colorTo(((262/360+sv*.45)%1+1)%1)}
+  if(D.k==="dial"){dial.rotation.y+=dx*.03;D.ang+=Math.abs(dx*.03);if(D.ang>1.5&&!D.fired){trigger(4,"user");D.fired=1}}
+  if(D.k==="lever"){lev.rotation.x=clamp(lev.rotation.x+dy*.01,0,1.1);if(lev.rotation.x>.7&&!D.fired){trigger(6,"user");D.fired=1}}
+  D.x=e.clientX;D.y=e.clientY});
+["pointerup","pointercancel"].forEach(ev=>cv.addEventListener(ev,()=>{if(!D)return;clearTimeout(D.ht);
+  if(D.k==="pipe")L("extend",{arm:D.u.arm,ext:+ARM[D.u.arm].e.toFixed(2),delta:+(ARM[D.u.arm].e-D.e0).toFixed(2)});
+  if(D.k==="rot"&&D.moved)L("rotate");D=null}));
+function size(){const w=innerWidth,hh=innerHeight;R.setSize(w,hh);cam.aspect=w/hh;cam.position.set(0,3.4,w/hh<1?14:9.6);cam.lookAt(0,.2,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+
+/* ===== audio: your recordings (CFG AUDIO) or browser voice fallback ===== */
+function speak(t,fin){if(CFG.speak&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,15000);return}catch(e){}}setTimeout(fin,Math.max(2000,t.length*60))}
+function tell(key,text){cap.textContent=text;const g=gen;return new Promise(res=>{let d=0;const fin=()=>{if(!d){d=1;if(g===gen)res()}};
+  if(AUDIO[key]){try{const a=curA=new Audio(AUDIO[key]);a.onended=fin;a.onerror=()=>speak(text,fin);a.play().catch(()=>speak(text,fin));setTimeout(fin,30000);return}catch(e){}}
+  speak(text,fin)})}
+/* ===== voice answers (replace typed responses) ===== */
+const RECS=[];let stream,curA;
+function record(key){return new Promise(async res=>{const mic=$("mic");$("grid").style.display="none";mic.style.display="block";mic.textContent="🎤";$("q").classList.add("show");
+  let st;try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:true});st=stream}catch(e){L("mic_denied",{key});$("q").classList.remove("show");return res()}
+  const g0=gen,mr=new MediaRecorder(st),ch=[];let rec=false,ts=0,tm,gone=setTimeout(()=>{if(!rec&&g0===gen)done()},60000);
+  mr.ondataavailable=e=>ch.push(e.data);
+  const done=()=>{clearTimeout(gone);clearTimeout(tm);mic.classList.remove("rec");mic.onclick=null;$("q").classList.remove("show");res()};
+  mr.onstop=()=>{if(g0!==gen)return;const t=mr.mimeType||"audio/webm";RECS.push({key,url:URL.createObjectURL(new Blob(ch,{type:t})),ext:t.includes("mp4")?"m4a":"webm"});L("voice",{key,ms:Math.round(now()-ts)});done()};
+  mic.onclick=()=>{if(!rec){rec=true;ts=now();mr.start();mic.classList.add("rec");mic.textContent="⏹";tm=setTimeout(()=>mr.stop(),30000)}else{clearTimeout(tm);mr.stop()}}})}
+/* ===== "most similar to" picture choice: relevant (throwing) + irrelevant options ===== */
+const OPTS=[{e:"🏹",r:1,t:"throw_launcher"},{e:"🔔",r:0,t:"other_sound"},{e:"🔦",r:0,t:"other_light"},{e:"🎨",r:0,t:"other_color"},{e:"🐸",r:0,t:"other_hop"},{e:"🪑",r:0,t:"unrelated"}];
+const PURP=[{e:"🏹",r:1,t:"throw"},{e:"⚾",r:1,t:"throw"},{e:"🥏",r:1,t:"throw"},{e:"🔊",r:0,t:"other_sound"},{e:"💡",r:0,t:"other_light"},{e:"🌈",r:0,t:"other_color"}];
+const PRET=[{e:"🤾",r:1,t:"throw_over"},{e:"📣",r:0,t:"other_sound"},{e:"🕯️",r:0,t:"other_light"},{e:"🖍️",r:0,t:"other_color"},{e:"🦘",r:0,t:"other_hop"},{e:"🦋",r:0,t:"other_morph"}];
+function choose(key,opts=OPTS){return new Promise(res=>{const g=$("grid");g.innerHTML="";g.style.display="grid";$("mic").style.display="none";$("q").classList.add("show");let d=0;
+  [...opts].sort(()=>Math.random()-.5).forEach(o=>{const b=document.createElement("button");b.className="em";b.textContent=o.e;
+    b.onclick=()=>{if(d)return;d=1;b.classList.add("sel");L("choice",{key,pick:o.e,relevant:!!o.r,kind:o.t||null});setTimeout(()=>{$("q").classList.remove("show");res()},800)};g.appendChild(b)})})}
+/* ===== practice box (a different, basic artifact) ===== */
+async function practice(){
+  phase="practice";$("prac").classList.add("show");const pc=$("pc"),ps=$("ps"),card=$("pcard"),hit=new Set();let live=false;
+  const fire=k=>{if(k==="c"){card.classList.remove("wig");void card.offsetWidth;card.classList.add("wig")}else card.style.background=`hsl(${Math.random()*360} 45% 72%)`;if(live){hit.add(k);L("practice",{part:k})}};
+  pc.onpointerdown=()=>fire("c");ps.onpointerdown=()=>fire("s");
+  await tell("prac_intro","This is a practice box. Watch!");pc.classList.add("hl");await wait(1200);fire("c");pc.classList.remove("hl");await wait(1800);
+  live=true;await tell("prac_try","You can touch different parts of it to see what happens. Now you try!");
+  const g=gen,s0=now();await new Promise(r=>{const iv=setInterval(()=>{if(g!==gen)return clearInterval(iv);if(hit.size>=2||now()-s0>30000){clearInterval(iv);r()}},200)});
+  await tell("prac_done","Great job! Now let's look at something new.");$("prac").classList.remove("show");
+}
+/* ===== demo of an UNRELATED function (condition 2 only) ===== */
+async function demo(){
+  phase="demo";const i=DEMO,o=TARGET[i];
+  await tell("watch","Watch!");
+  const pulse=setInterval(()=>o.scale.setScalar(o.scale.x>1?1:1.3),300);await wait(1200);clearInterval(pulse);o.scale.setScalar(1);
+  if(i===3){const t=now();const iv=setInterval(()=>{const p=(now()-t)/CFG.effectMs;knob.position.z=Math.sin(p*Math.PI*2);colorTo((262/360+p*.8)%1)},30);await wait(CFG.effectMs);clearInterval(iv)}
+  else{effect(i);await wait(CFG.effectMs)}
+  L("demo",{fn:FN[i]});await tell("see","See?");
+}
+/* ===== steps (the reviewer can jump to any of them) ===== */
+let WHY="",PS=0,TOT=0,AUTO=false,idx=-1;
+async function playStep(){
+  phase="play";tell("play","Now it's your turn. Play with it!");L("play_start");
+  lastAct=now();const ps=now();let fin=false,prompted=0,quiet=false,why="";
+  $("dn").onclick=()=>{fin=true;L("done_click")};
+  while(true){
+    const t=now(),idle=D?0:t-lastAct;
+    if(fin){why="button";break}
+    if(t-ps>=CFG.maxSeconds*1000){why="max_time";break}
+    if(!quiet&&t-ps>=CFG.quietButtonSeconds*1000){quiet=true;$("dn").style.display="block";L("done_button_shown",{spoken:false})}
+    if(!prompted&&idle>=CFG.idleSeconds*1000){prompted=t;$("dn").style.display="block";L("done_prompt");tell("done_prompt","Are you all done? Tap the button if you're done, or keep playing.")}
+    if(prompted&&lastAct>prompted){prompted=0;if(!quiet)$("dn").style.display="none";L("resumed")}
+    if(prompted&&t-prompted>=CFG.graceSeconds*1000){why="idle";break}
+    await wait(250)}
+  $("dn").style.display="none";
+  WHY=why;PS=Math.round((lastAct-ps)/1000);TOT=Math.round((now()-ps)/1000);
+  L("play_end",{reason:WHY,activePlaySeconds:PS,totalSeconds:TOT});
+}
+function finishData(){
+  const f=log.filter(x=>x.type==="function"),P0=(log.filter(x=>x.type==="play_start").pop()||{t:0}).t,n=t=>log.filter(x=>x.type===t).length,
+  sum={condition:COND,demoFn:COND===2?FN[DEMO]:null,purposeTold:COND===3,totalActions:f.length,distinctFunctionsFound:found.size,
+    distinctExcludingDemo:[...found].filter(i=>!(COND===2&&i===DEMO)).length,found:[...found].map(i=>FN[i]),
+    throwFound:found.has(6),firstThrowMs:(f.find(x=>x.fn==="launch")||{}).t||null,activePlaySeconds:PS,totalSeconds:TOT,endReason:WHY,functionsFirst60s:new Set(f.filter(x=>x.t-P0<=60000).map(x=>x.fn)).size,actionsFirst60s:f.filter(x=>x.t-P0<=60000).length,
+    touches:n("tap"),extends:n("extend"),rotations:n("rotate"),forPick:(log.find(x=>x.type==="choice"&&x.key==="for")||{}).kind||null,pretendPick:(log.find(x=>x.type==="choice"&&x.key==="pretend")||{}).kind||null,similarPick:(log.find(x=>x.type==="choice"&&x.key==="similar")||{}).pick||null};
+  $("dl").href=URL.createObjectURL(new Blob([JSON.stringify({summary:sum,log},null,1)],{type:"application/json"}));
+  $("recs").innerHTML=RECS.map((r,k)=>`<a href="${r.url}" download="${r.key}-${k}.${r.ext}">Voice: ${r.key}</a>`).join("");
+}
+const ask=(id,name,key,text,fn)=>({id,name,fn:async()=>{phase="ask";zoomQ=1;await tell(key,text);await fn()}});
+const STEPS=[
+ {id:"practice",name:"Practice box",fn:async()=>{if(!SKIP)await practice()}},
+ {id:"intro",name:"Introduce the toma",fn:async()=>{phase="intro";await tell(COND===3?"intro_purpose":"intro",COND===3?`This is a ${CFG.objectName}. ${CFG.purpose}`:`This is a ${CFG.objectName}.`);await wait(600)}},
+ {id:"demo",name:"Demo of an unrelated function",only:2,fn:demo},
+ {id:"play",name:"Free play",fn:playStep},
+ ask("q_for","Question: what is it for?","q_for","What do you think the toma is for?",()=>choose("for",PURP)),
+ ask("q_pretend","Question: pretend problem","q_pretend",CFG.pretend,()=>choose("pretend",PRET)),
+ ask("q_similar","Question: most similar to?","q_similar","What is the toma most similar to? Tap one.",()=>choose("similar")),
+ {id:"thanks",name:"Finish",fn:async()=>{phase="end";finishData();await tell("thanks","All done! Great playing!");$("end").style.display="flex"}}];
+const act=()=>STEPS.filter(s=>!s.only||s.only===COND);
+function reset(){gen++;try{speechSynthesis.cancel()}catch(e){}try{curA&&curA.pause()}catch(e){}
+  for(const k in AN)delete AN[k];G.position.y=0;zoomQ=0;D=null;setHue(262/360);knob.position.z=0;
+  $("dn").style.display="none";$("prac").classList.remove("show");$("q").classList.remove("show");$("end").style.display="none"}
+async function goTo(i){const a=act();if(i<0||i>=a.length)return;reset();idx=i;$("rs").value=a[i].id;
+  if(!t0)t0=now();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  const g=gen;phase="intro";L("step",{id:a[i].id,condition:COND});
+  await a[i].fn();if(g===gen&&AUTO)goTo(i+1)}
+/* ===== reviewer controls ===== */
+const SCRIPT=[["prac_intro","This is a practice box. Watch!"],["prac_try","You can touch different parts of it to see what happens. Now you try!"],["prac_done","Great job! Now let's look at something new."],["intro","This is a toma."],["intro_purpose","This is a toma. "+CFG.purpose],["watch","Watch!"],["see","See?"],["play","Now it's your turn. Play with it!"],["done_prompt","Are you all done? Tap the button if you're done, or keep playing."],["q_for","What do you think the toma is for?"],["q_pretend",CFG.pretend],["q_similar","What is the toma most similar to? Tap one."],["thanks","All done! Great playing!"]];
+$("slist").innerHTML=SCRIPT.map(r=>`<p><code>${r[0]}</code> — ${r[1]}</p>`).join("");
+const capTop=()=>cap.style.top=$("rv").style.display==="none"?"":($("rv").offsetHeight+10)+"px";
+function fillSteps(keep){const a=act();$("rs").innerHTML=a.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");if(a.some(x=>x.id===keep))$("rs").value=keep}
+const updLinks=()=>$("pvl").href=location.href.split("#")[0]+"#c"+COND+"d"+DEMO;
+const hm=location.hash.match(/c([1-3])/);
+if(hm){COND=+hm[1];const d=location.hash.match(/d([0-5])/);DEMO=d?+d[1]:Math.floor(Math.random()*6);SKIP=/skip/.test(location.hash);AUTO=true;
+  $("start").style.display="flex";$("go2").onclick=()=>{$("start").style.display="none";goTo(0)}}
+else{DEMO=Math.floor(Math.random()*6);$("dsel").value=DEMO;$("rv").style.display="flex";fillSteps();updLinks();capTop();cap.textContent="Pick a condition and step, then press Replay or Next.";
+  addEventListener("resize",capTop);
+  $("rc").onchange=()=>{const cur=$("rs").value;COND=+$("rc").value;$("rd").style.display=COND===2?"flex":"none";fillSteps(cur);updLinks();capTop();if(idx>=0)goTo(Math.max(0,act().findIndex(x=>x.id===cur)))};
+  $("dsel").onchange=()=>{DEMO=+$("dsel").value;updLinks()};
+  $("rs").onchange=()=>goTo(act().findIndex(x=>x.id===$("rs").value));
+  $("bp").onclick=()=>goTo(idx-1);$("bn").onclick=()=>goTo(idx+1);$("br").onclick=()=>goTo(Math.max(idx,0));
+  $("bf").onclick=()=>{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d)};
+  $("bh").onclick=()=>{$("rv").style.display="none";$("showc").style.display="block";capTop()};
+  $("showc").onclick=()=>{$("rv").style.display="flex";$("showc").style.display="none";capTop()};
+  $("sc").onclick=()=>$("script").classList.add("show");$("sx").onclick=()=>$("script").classList.remove("show")}
+</script>
+</body>
+</html>
