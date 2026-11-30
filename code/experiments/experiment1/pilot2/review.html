@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff"><title>Willow Valley · Reviewer</title><link rel="icon" href="data:,">
+  <link rel="preload" href="media/world/intro.jpg" as="image"><link rel="preload" href="media/controls/yes.webp" as="image"><link rel="preload" href="media/controls/no.webp" as="image"><link rel="stylesheet" href="study.css?v=3e98cc41fcef"><link rel="stylesheet" href="review.css?v=4451e8a5118b">
+  <script defer src="vendor/jspsych-8.2.1.min.js"></script>
+  <script defer src="vendor/three-0.160.1.min.js"></script><script defer src="vendor/gltf-loader.min.js"></script>
+  <script defer src="consent.js?v=27c76c8a5f1a"></script><script defer src="demographics.js?v=8b924ba38c7d"></script>
+  <script defer src="stimuli.js"></script><script defer src="materials.js?v=65f29f18586d"></script>
+  <script defer src="appearance.js"></script><script defer src="valley.js"></script><script defer src="author/scene.js?v=0397bdedbc80"></script><script defer src="author/copper-ridge.js?v=7a27691b34c3"></script><script defer src="author/echo-cave.js"></script><script defer src="author/reedwater.js"></script><script defer src="author/pinewood.js?v=7c56e73450e9"></script><script defer src="author/habitats.js?v=825e5ee6e5ed"></script>
+  <script defer src="player.js?v=e43850f72bab"></script><script defer src="review.js?v=4b8f0b9809e8"></script><script defer src="study.js?v=2f42ab38bee4"></script>
+</head><body>
+  <div id="landscape" aria-hidden="true" hidden>
+    <img id="photo" src="media/world/intro.jpg" alt=""><video id="movie" muted playsinline preload="auto" hidden></video>
+    <canvas id="world" hidden></canvas>
+  </div>
+  <main id="experiment" aria-label="Willow Valley"></main>
+  <aside id="review-panel" aria-label="Researcher navigation">
+    <header><strong>Study reviewer</strong><button type="button" id="full-screen">Full screen</button><button type="button" id="toggle-review" aria-expanded="true" aria-controls="review-tools">Hide controls</button></header>
+    <p class="fullscreen-help" role="status" hidden></p>
+    <div id="review-tools">
+      <label>Animal<select id="review-animal"></select></label>
+      <label>Screen<select id="review-screen"></select></label>
+      <label id="review-labels" hidden><input id="cover-labels" type="checkbox"> Cover picture labels</label>
+      <div class="review-actions"><button type="button" id="review-prev">Previous</button><button type="button" id="review-replay">Replay</button><button type="button" id="review-next">Next</button></div>
+      <nav class="review-links"><a href="script.html">Recording script</a><a href="index.html">Participant view</a></nav>
+    </div>
+  </aside>
+  <noscript>Enable JavaScript to visit Willow Valley.</noscript>
+</body></html>

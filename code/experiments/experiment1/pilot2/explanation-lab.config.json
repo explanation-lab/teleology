@@ -1,0 +1,32 @@
+{
+  "format": "explanation-lab-study-config",
+  "manifestVersion": "1.2.0",
+  "schemaVersion": "4.0.0",
+  "jsPsychVersion": "8.2.1",
+  "experimentVersion": "teleology-exp1-pilot2-willow-valley-v4",
+  "clientVersion": "1.5.1",
+  "assignmentType": "within_participant",
+  "launchAssignmentParameter": "condition",
+  "launchConditions": [
+    "mixed"
+  ],
+  "internalFactors": [
+    "animal_id",
+    "category",
+    "phase"
+  ],
+  "internalConditionCells": [
+    "behavioral",
+    "ecological",
+    "self_benefit",
+    "human_benefit"
+  ],
+  "demographicsConfirmed": true,
+  "demographicFields": [
+    "age",
+    "gender",
+    "race",
+    "ethnicity"
+  ],
+  "packageFingerprint": "fe8a558e9cf606756bcd3337be4818c76897e13c8c8847dcabe83cc807260bf1"
+}

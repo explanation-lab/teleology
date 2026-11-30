@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Zorp · Compare clips</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#153d50;font:17px/1.4 Nunito,"Trebuchet MS",system-ui,sans-serif}
+main{max-width:1800px;margin:auto;padding:clamp(14px,3.4vw,58px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:clamp(23px,2.4vw,38px);letter-spacing:-.035em}
+nav{display:flex;gap:7px}
+button{border:1px solid #b2c2c7;background:white;color:#153d50;border-radius:999px;padding:.56em 1.2em;font:inherit;font-weight:700;line-height:1.25;cursor:pointer}
+button[aria-pressed="true"]{background:#153d50;color:white;border-color:#153d50}
+button:focus-visible{outline:3px solid #2077bb;outline-offset:3px}
+video{display:block;width:100%;border:1px solid #d9e0e3;border-radius:8px;background:white;aspect-ratio:1920/654}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Zorp · Compare clips</h1><nav aria-label="Choose a feature">
+<button type="button" aria-pressed="true" data-clip="0">Flowers</button>
+<button type="button" aria-pressed="false" data-clip="1">Clothes</button>
+</nav></header>
+<video id="comparison" controls playsinline muted preload="auto" aria-label="Zorp before and after comparison"></video>
+</main>
+<script type="application/json" id="films">@@FILMS@@</script>
+<script>
+const films=JSON.parse(document.getElementById("films").textContent);
+const video=document.getElementById("comparison"), buttons=[...document.querySelectorAll("[data-clip]")];
+function select(index,play){
+  const film=films[index];
+  if(!film.url){
+    const data=atob(film.bytes),bytes=Uint8Array.from(data,ch=>ch.charCodeAt(0));
+    film.url=URL.createObjectURL(new Blob([bytes],{type:"video/mp4"}));
+    delete film.bytes;
+  }
+  buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+  video.setAttribute("aria-label",film.caption+" Before on the left and after on the right.");
+  video.src=film.url;
+  if(play)video.play().catch(()=>{});
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i,true));
+select(0,false);
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Willow Valley · recording script</title>
+<style>body{max-width:48rem;margin:3rem auto;padding:0 1rem;font:18px/1.55 system-ui;color:#193f50}h1,h2{line-height:1.15}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;text-align:left;border-bottom:1px solid #ccd8d7}section{break-inside:avoid}code{font-size:.8em}</style>
+<script src="stimuli.js"></script><script src="materials.js?v=65f29f18586d"></script></head><body>
+<h1>Willow Valley recording script</h1><p>Record each line separately. Animal visits and clips are randomized. Pictures follow the clips from left to right.</p><main></main>
+<script>
+const M=PilotMaterials;
+document.querySelector("main").innerHTML="<h2>Welcome</h2><p>"+M.welcome+"</p><p>Back in Willow Valley. Let’s visit another animal.</p>"+ANIMALS.map(a=>{
+ const h=M.habitats[a.id];
+ const observations=a.properties.map(f=>`<tr><td><code>${f.id}</code></td><td>${M.clip(a,f)}</td></tr>`).join("");
+ const questions=a.properties.map(f=>`<tr><td><code>${f.id}</code></td><td>${M.purposeHTML(M.question(a,f))}</td></tr>`).join("");
+ return `<section><h2>${a.name} · ${h.name}</h2><p>${M.travel(h)}</p><p>${M.intro(a,h)}</p><table><tr><th>Feature</th><th>Observation</th></tr>${observations}</table><p>${M.purposeHTML(M.instructions(a))}</p><table><tr><th>Feature</th><th>Question</th></tr>${questions}</table><p>${M.purposeHTML(M.best(a))}</p><p>${M.choosePicture}</p><p>${a.properties.map(f=>f.text).join(" · ")}</p></section>`;
+
+}).join("")+"<p>Thank you for visiting Willow Valley!</p>";
+</script></body></html>

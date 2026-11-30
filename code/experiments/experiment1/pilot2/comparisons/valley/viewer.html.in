@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Willow Valley · Clip comparisons</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153d50;background:white;font:17px/1.4 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:1800px;margin:auto;padding:clamp(16px,3vw,48px)}h1{font-size:clamp(24px,2.4vw,36px);margin:0 0 1rem;letter-spacing:-.035em}
+nav{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin-bottom:1.1rem}
+label{font-weight:700}select,button{color:inherit;background:white;border:1px solid #a5b8c0;font:inherit;padding:.4em .75em;border-radius:.6em}
+button{cursor:pointer}button[aria-pressed=true]{background:#153d50;color:white}select:focus-visible,button:focus-visible{outline:3px solid #2077bb;outline-offset:3px}
+video{width:100%;display:block;aspect-ratio:1920/654;background:#fff;border:1px solid #d9e0e3;border-radius:.5rem}
+</style></head><body><main><h1>Willow Valley · Clip comparisons</h1>
+<nav aria-label="Choose a comparison"><label for="animal">Animal</label><select id="animal"></select>
+<button type="button" id="eco"></button><button type="button" id="human"></button></nav>
+<video id="comparison" controls muted playsinline preload="auto"></video></main>
+<script type="application/json" id="films">@@FILMS@@</script><script>
+const films=JSON.parse(document.getElementById('films').textContent);
+const menu=document.getElementById('animal'),video=document.getElementById('comparison');
+const buttons=[document.getElementById('eco'),document.getElementById('human')];
+for(const name of new Set(films.map(f=>f.animal)))menu.add(new Option(name,name));
+let activeURL;
+function selectFeature(index,play){
+  const pair=films.filter(f=>f.animal===menu.value);
+  buttons.forEach((b,i)=>{b.textContent=pair[i].caption;b.setAttribute('aria-pressed',String(index===i));});
+  const film=pair[index],raw=atob(film.bytes),bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0));
+  const oldURL=activeURL;activeURL=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+  video.setAttribute('aria-label',film.caption+' Before on the left and after on the right.');
+  video.src=activeURL;if(oldURL)URL.revokeObjectURL(oldURL);
+  if(play)video.play().catch(()=>{});
+}
+menu.onchange=()=>selectFeature(0,true);buttons.forEach((b,i)=>b.onclick=()=>selectFeature(i,true));
+selectFeature(0,false);
+</script></body></html>
