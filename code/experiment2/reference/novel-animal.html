@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Novel Animal Study</title>
+<script src="https://cdn.jsdelivr.net/npm/jspsych@8.2.1/dist/index.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-html-button-response@2.1.0/dist/index.browser.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jspsych@8.2.1/css/jspsych.css">
+<style>
+body{font-family:system-ui,sans-serif;background:#f6f4ef;color:#222}
+.stim svg{width:min(96vw,calc((100vh - 150px)*1.6));height:auto;border-radius:16px}
+.big svg{width:min(80vw,calc((100vh - 270px)*1.6))}
+.hot{cursor:pointer}
+.card{display:inline-flex;flex-direction:column;align-items:center;width:140px;margin:6px;padding:10px;font-size:16px;background:#fff;border:3px solid #ccc;border-radius:16px;cursor:pointer}
+.card span{font-size:56px;line-height:1.1}
+.card:hover{border-color:#3a7;background:#eefaf3}
+.card.none{border-color:#c55;background:#fff4f4}
+.yn{font-size:48px;width:200px;margin:8px;padding:14px;background:#fff;border:3px solid #ccc;border-radius:20px;cursor:pointer}
+.yn:hover{border-color:#3a7}
+.opt{font-size:60px;background:#fff;border:3px solid #ccc;border-radius:16px;width:110px;height:110px;margin:6px;cursor:pointer}
+.opt:hover{border-color:#3a7;background:#eefaf3}
+.donebtn{font-size:28px;padding:10px 30px;border-radius:14px;border:3px solid #3a7;background:#eefaf3;cursor:pointer}
+.res{text-align:left;max-width:760px;margin:auto;font-size:15px}
+.res table{border-collapse:collapse;width:100%}.res td,.res th{border:1px solid #ccc;padding:4px 8px}
+.glow{animation:glow 1.2s;transform-box:fill-box;transform-origin:center}
+@keyframes glow{20%,80%{fill:#fff25a;filter:drop-shadow(0 0 14px #ff0);transform:scale(1.5)}}
+.lamp{animation:lamp .8s}
+@keyframes lamp{50%{fill:#ffef5a;filter:drop-shadow(0 0 12px #ff0)}}
+</style>
+</head>
+<body>
+<script>
+/* ===== CONFIG ===== */
+// Audio files go in ./audio/<key>.mp3 . Until recorded, the browser reads SCRIPTS aloud. No participant speech is recorded.
+const SCRIPTS={
+  demo_intro:"Here is a simple lamp. Touch different parts of it to see what happens. When you are finished, press the check mark.",
+  cond1_a:"This animal uses its skin to blend into its surroundings. Watch what it can do.",
+  cond2_a:"Here is a new animal. Watch what it can do.",
+  explore_now:"Now you can touch it and see what you find.",
+  cond3:"This is a new animal. Touch it and see what you find.",
+  q_purpose:"What is this animal's job? Tap the picture you think is best. Tap the red box if it has no job.",
+  pretend:"Imagine this animal is in a forest and needs to hide. Would it be good at hiding? Tap yes or no.",
+  match:"What is it most like? Tap one picture.",
+  done:"Thank you! All done."
+};
+const FEATS=[["eyes","👀","Glowing eyes"],["color","🎨","Changing color"],["roar","🦁","Roaring"],["rattle","🐍","Rattling"],["ears","👂","Moving ears"],["run","🏃","Running fast"],["wings","🕊️","Flying"]];
+const MAINFEAT="color"; // the one purposeful feature (camouflage)
+const FEAT_OF={eyeL:"eyes",eyeR:"eyes",body:"color",head:"color",mouth:"roar",tail:"rattle",earL:"ears",earR:"ears",footL:"run",footR:"run",wingL:"wings",wingR:"wings"};
+const MATCH=[["🦎","relevant"],["🐙","relevant"],["🍃","relevant"],["🐦","related-wrong"],["🦁","related-wrong"],["🌟","related-wrong"],["🍕","irrelevant"],["🚲","irrelevant"],["☁️","irrelevant"]];
+const Q=new URLSearchParams(location.search); // optional overrides: ?cond=2&demo=wings
+const COND=+Q.get("cond")||Math.floor(Math.random()*3)+1; // random assignment
+const COND_NAMES={1:"Purpose told + 1 function demonstrated",2:"Function demonstrated only (no purpose statement)",3:"Free exploration (no demo, no statement)"};
+const shuf=a=>[...a].sort(()=>Math.random()-.5);
+// Demonstrated function is chosen at random (all 7 features) in conditions 1 and 2; condition 3 has no demo.
+const DEMO=COND===3?null:(Q.get("demo")||shuf(FEATS.map(f=>f[0]))[0]);
+
+/* ===== SOUND ===== */
+let actx;const ac=()=>actx=actx||new AudioContext();
+function beep(f=440,d=.15,type="square"){try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
+function noise(c,d){const b=c.createBuffer(1,c.sampleRate*d,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;return s}
+function roarSound(){try{const c=ac(),t=c.currentTime,g=c.createGain(),lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1100;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.15);g.gain.setValueAtTime(.45,t+1.0);g.gain.linearRampToValueAtTime(0,t+1.6);
+  const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=26;lg.gain.value=.18;lfo.connect(lg);lg.connect(g.gain);lfo.start(t);lfo.stop(t+1.6);
+  [[140,70],[72,38]].forEach(([a,b])=>{const o=c.createOscillator();o.type="sawtooth";o.frequency.setValueAtTime(a,t);o.frequency.linearRampToValueAtTime(b,t+1.6);o.connect(lp);o.start(t);o.stop(t+1.6)});
+  const n=noise(c,1.6),bp=c.createBiquadFilter(),ng=c.createGain();bp.type="bandpass";bp.frequency.value=700;ng.gain.value=.6;n.connect(bp);bp.connect(ng);ng.connect(lp);n.start(t);
+  lp.connect(g);g.connect(c.destination)}catch(e){}}
+function rattleSound(){try{const c=ac(),t=c.currentTime,n=noise(c,1.3),hp=c.createBiquadFilter(),g=c.createGain();hp.type="highpass";hp.frequency.value=3500;
+  g.gain.value=0;for(let i=0;i<46;i++){g.gain.setValueAtTime(.35,t+i*.028);g.gain.setValueAtTime(.02,t+i*.028+.013)}g.gain.setValueAtTime(0,t+1.3);
+  n.connect(hp);hp.connect(g);g.connect(c.destination);n.start(t)}catch(e){}}
+function say(key,cb){cb=cb||(()=>{});let fell=false;
+  const fb=()=>{if(fell)return;fell=true;const u=new SpeechSynthesisUtterance(SCRIPTS[key]||"");u.onend=cb;speechSynthesis.cancel();speechSynthesis.speak(u)};
+  const a=new Audio(`audio/${key}.mp3`);a.onended=cb;a.onerror=fb;a.play().catch(fb)}
+
+/* ===== STIMULI ===== */
+const SKINS=["leaf","dirt","stone","water","flower"];let ci=0;
+const P=`<defs>
+<pattern id="p_leaf" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#5fa043"/><path d="M8 42Q22 12 38 42Q22 36 8 42Z" fill="#3f7d2c"/><path d="M23 42L23 22" stroke="#9ad27a" stroke-width="2"/><path d="M42 24Q50 6 58 24Q50 20 42 24Z" fill="#7bbf59"/></pattern>
+<pattern id="p_dirt" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#7a5638"/><circle cx="10" cy="12" r="5" fill="#5a3d25"/><circle cx="38" cy="22" r="4" fill="#9a7650"/><circle cx="22" cy="46" r="6" fill="#5a3d25"/><circle cx="50" cy="50" r="3" fill="#a98560"/></pattern>
+<pattern id="p_stone" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#8c9096"/><ellipse cx="15" cy="15" rx="10" ry="6" fill="#6e7378"/><ellipse cx="44" cy="30" rx="9" ry="7" fill="#a8acb1"/><ellipse cx="20" cy="46" rx="8" ry="5" fill="#6e7378"/></pattern>
+<pattern id="p_water" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#4f9bd6"/><path d="M0 15Q15 5 30 15T60 15" stroke="#cfe9ff" stroke-width="3" fill="none"/><path d="M0 44Q15 34 30 44T60 44" stroke="#cfe9ff" stroke-width="3" fill="none"/></pattern>
+<pattern id="p_flower" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9a9c4"/><circle cx="18" cy="18" r="8" fill="#fff"/><circle cx="18" cy="18" r="3.5" fill="#f7c52b"/><circle cx="46" cy="44" r="8" fill="#fff"/><circle cx="46" cy="44" r="3.5" fill="#f7c52b"/></pattern></defs>`;
+const SVGS={
+ demo:()=>`<svg viewBox="0 0 800 500"><rect width="800" height="500" fill="#fff"/>
+  <rect id="base" class="hot" x="320" y="420" width="160" height="44" rx="8" fill="#789"/>
+  <rect x="395" y="230" width="10" height="190" fill="#567"/>
+  <polygon id="shade" class="hot" points="290,230 510,230 465,120 335,120" fill="#e9a"/>
+  <circle id="bulb" class="hot" cx="400" cy="262" r="26" fill="#ddd"/></svg>`,
+ animal:()=>{const U=`url(#p_${SKINS[ci]})`,K='stroke="#2b2b1f" stroke-width="4"';return `<svg viewBox="0 0 800 500">${P}<rect width="800" height="500" fill="#efe9d8"/><rect y="440" width="800" height="60" fill="#d8cfb4"/>
+ <g id="animal" style="transform-box:fill-box;transform-origin:50% 50%">
+  <g id="wingL" class="hot" style="transform-box:fill-box;transform-origin:100% 50%;transform:rotate(-30deg)"><ellipse class="skin" cx="195" cy="260" rx="70" ry="26" fill="${U}" ${K}/></g>
+  <g id="wingR" class="hot" style="transform-box:fill-box;transform-origin:0% 50%;transform:rotate(30deg)"><ellipse class="skin" cx="605" cy="260" rx="70" ry="26" fill="${U}" ${K}/></g>
+  <g id="tail" class="hot" style="transform-box:fill-box;transform-origin:0% 100%"><path class="skinS" d="M560 370Q690 390 700 300Q708 260 735 246" fill="none" stroke="${U}" stroke-width="30" stroke-linecap="round"/>
+   <ellipse cx="727" cy="246" rx="14" ry="19" fill="#e6c15a" stroke="#a8852a" stroke-width="3"/><ellipse cx="748" cy="222" rx="12" ry="16" fill="#e6c15a" stroke="#a8852a" stroke-width="3"/><ellipse cx="764" cy="202" rx="10" ry="13" fill="#e6c15a" stroke="#a8852a" stroke-width="3"/></g>
+  <ellipse id="body" class="skin hot" cx="400" cy="330" rx="175" ry="110" fill="${U}" ${K}/>
+  <ellipse id="footL" class="skin hot" cx="315" cy="440" rx="52" ry="27" fill="${U}" ${K}/><ellipse id="footR" class="skin hot" cx="485" cy="440" rx="52" ry="27" fill="${U}" ${K}/>
+  <g id="earL" class="hot" style="transform-box:fill-box;transform-origin:50% 100%;transform:rotate(-25deg)"><ellipse class="skin" cx="320" cy="95" rx="30" ry="62" fill="${U}" ${K}/><ellipse cx="320" cy="100" rx="14" ry="38" fill="#f3b7c0"/></g>
+  <g id="earR" class="hot" style="transform-box:fill-box;transform-origin:50% 100%;transform:rotate(25deg)"><ellipse class="skin" cx="480" cy="95" rx="30" ry="62" fill="${U}" ${K}/><ellipse cx="480" cy="100" rx="14" ry="38" fill="#f3b7c0"/></g>
+  <circle id="head" class="skin hot" cx="400" cy="190" r="100" fill="${U}" ${K}/>
+  <g id="eyeL" class="hot"><circle cx="360" cy="180" r="27" fill="#fff" stroke="#222" stroke-width="3"/><circle class="iris" cx="360" cy="182" r="13" fill="#222"/></g>
+  <g id="eyeR" class="hot"><circle cx="440" cy="180" r="27" fill="#fff" stroke="#222" stroke-width="3"/><circle class="iris" cx="440" cy="182" r="13" fill="#222"/></g>
+  <g id="mouth" class="hot" style="transform-box:fill-box;transform-origin:50% 50%"><ellipse cx="400" cy="244" rx="34" ry="11" fill="#6b2a2a"/></g>
+ </g></svg>`}};
+const fig=(k,big)=>`<div class="stim ${big?"big":""}">${SVGS[k]()}</div>`;
+const I=(r,s)=>r.querySelector(s);
+function skin(r){ci=(ci+1)%SKINS.length;const U=`url(#p_${SKINS[ci]})`;
+  r.querySelectorAll(".skin").forEach(e=>e.setAttribute("fill",U));r.querySelectorAll(".skinS").forEach(e=>e.setAttribute("stroke",U));
+  I(r,"#animal").animate({opacity:[1,.3,1]},{duration:600})}
+const eyes=r=>r.querySelectorAll(".iris").forEach(e=>{e.classList.remove("glow");void e.getBoundingClientRect();e.classList.add("glow")});
+function roar(r){roarSound();I(r,"#mouth").animate({transform:["scale(1)","scale(2.4,4.5)","scale(2.2,4)","scale(1)"]},{duration:1600});
+  I(r,"#animal").animate({transform:["translateX(-6px)","translateX(6px)"]},{duration:55,iterations:28,direction:"alternate"})}
+function rattle(r){rattleSound();I(r,"#tail").animate({transform:["rotate(-12deg)","rotate(12deg)"]},{duration:45,iterations:28,direction:"alternate"})}
+function ears(r){const A={earL:[-25,0,-18,12,-14,8,0,-25],earR:[25,0,16,-10,18,-8,0,25]};
+  Object.entries(A).forEach(([id,a],k)=>I(r,"#"+id).animate({transform:a.map(x=>`rotate(${x}deg)`)},{duration:1800,delay:k*150}))}
+function run(r){I(r,"#animal").animate({transform:["translateX(0px)","translateX(110px)","translateX(-230px)","translateX(110px)","translateX(-230px)","translateX(110px)","translateX(0px)"]},{duration:2600});
+  ["footL","footR"].forEach((id,k)=>I(r,"#"+id).animate({transform:["translateY(0)","translateY(-26px)","translateY(0)"]},{duration:140,iterations:19,delay:k*70}))}
+function fly(r){const K=[[0,0,1,0],[0,-60,.55,.12],[-260,-110,.5,.3],[200,-120,.5,.5],[-120,-30,.55,.7],[150,60,.6,.85],[0,0,1,1]];
+  I(r,"#animal").animate(K.map(([x,y,sc,o])=>({transform:`translate(${x}px,${y}px) scale(${sc})`,offset:o})),{duration:4500,easing:"ease-in-out"});
+  [["wingL",[-30,45]],["wingR",[30,-45]]].forEach(([id,[p,q]])=>I(r,"#"+id).animate({transform:[`rotate(${p}deg)`,`rotate(${q}deg)`]},{duration:170,iterations:26,direction:"alternate"}))}
+const ACTS={
+ demo:{base:r=>beep(200,.25),shade:r=>I(r,"#shade").setAttribute("fill",["#9ce","#ec9","#e9a"][ci++%3]),bulb:r=>{const b=I(r,"#bulb");b.classList.remove("lamp");void b.getBoundingClientRect();b.classList.add("lamp");beep(660)}},
+ animal:{body:skin,head:skin,eyeL:eyes,eyeR:eyes,mouth:roar,tail:rattle,earL:ears,earR:ears,footL:run,footR:run,wingL:fly,wingR:fly}};
+const DEMOS={eyes:r=>{eyes(r);setTimeout(()=>eyes(r),1500)},color:r=>{skin(r);setTimeout(()=>skin(r),1800)},roar,rattle,ears,run,wings:fly};
+const DEMO_MS={eyes:3000,color:3200,roar:1800,rattle:1500,ears:2000,run:2800,wings:4700};
+function wire(k,log){const r=document.querySelector(".stim svg"),t0=performance.now();
+  Object.entries(ACTS[k]).forEach(([id,fn])=>I(r,"#"+id).addEventListener("click",()=>{
+    const f=FEAT_OF[id]||id;log.push({id,feature:f,main:k==="animal"&&f===MAINFEAT,t:Math.round(performance.now()-t0)});fn(r)}))}
+
+/* ===== TRIALS ===== */
+const BTN=jsPsychHtmlButtonResponse;
+const intro=(k,key)=>({type:BTN,stimulus:()=>fig(k),choices:["Continue"],data:{task:"intro",script:key},on_load:()=>say(key)});
+const explore=k=>({type:BTN,stimulus:()=>fig(k),choices:["✔"],button_html:c=>`<button class="donebtn">${c} Done</button>`,data:{task:"explore_"+k},
+  on_load:()=>{window.__log=[];wire(k,window.__log)},
+  on_finish:d=>{d.clicks=window.__log;d.n_clicks=window.__log.length;d.first_click_ms=window.__log[0]?window.__log[0].t:null;
+    d.found_main=window.__log.some(c=>c.main);d.features_found=[...new Set(window.__log.map(c=>c.feature))]}});
+// Conditions 1 & 2: one randomly chosen function is demonstrated (condition 1 also states the purpose first)
+const demoTrial=withPurpose=>({type:BTN,stimulus:()=>fig("animal"),choices:["Continue"],data:{task:withPurpose?"purpose_plus_demo":"demo_only",demo_feature:DEMO},
+  on_load:()=>{const b=document.querySelector("button"),r=document.querySelector(".stim svg"),fin=()=>{b.disabled=false};b.disabled=true;setTimeout(fin,40000);
+    say(withPurpose?"cond1_a":"cond2_a",()=>setTimeout(()=>{DEMOS[DEMO](r);setTimeout(()=>say("explore_now",fin),DEMO_MS[DEMO])},600))}});
+// Purpose: pick a picture for each feature (all shown, even if not found) or "no job"
+let PO;
+const purpose={type:BTN,stimulus:()=>fig("animal",true),choices:[],data:{task:"purpose"},
+  button_html:c=>{const f=FEATS.find(x=>x[0]===c);return f?`<button class="card"><span>${f[1]}</span>${f[2]}</button>`:`<button class="card none"><span>🚫</span>No job</button>`},
+  on_start:t=>{PO=[...shuf(FEATS.map(f=>f[0])),"none"];t.choices=PO},on_load:()=>say("q_purpose"),
+  on_finish:d=>{d.purpose_choice=PO[d.response];d.chose_main=d.purpose_choice===MAINFEAT}};
+const yesno={type:BTN,stimulus:()=>fig("animal",true),choices:["yes","no"],data:{task:"pretend_hiding"},
+  button_html:c=>`<button class="yn">${c==="yes"?"✅ Yes":"❌ No"}</button>`,on_load:()=>say("pretend"),
+  on_finish:d=>{d.answer=["yes","no"][d.response]}};
+let MO;
+const match={type:BTN,stimulus:()=>fig("animal",true),choices:[],data:{task:"match"},button_html:c=>`<button class="opt">${c}</button>`,
+  on_start:t=>{MO=shuf(MATCH);t.choices=MO.map(x=>x[0])},on_load:()=>say("match"),
+  on_finish:d=>{d.choice=MO[d.response][0];d.choice_type=MO[d.response][1]}};
+
+/* ===== RESULTS (shown to you at the end) ===== */
+const results={type:BTN,choices:["Download JSON"],button_html:c=>`<button class="jspsych-btn">${c}</button>`,
+ stimulus:()=>{const g=t=>jsPsych.data.get().filter({task:t}).values()[0];
+  const ex=g("explore_animal"),p=g("purpose"),y=g("pretend_hiding"),m=g("match");
+  const name=k=>{const f=FEATS.find(x=>x[0]===k);return f?f[1]+" "+f[2]:"🚫 No job"};
+  const rows=(ex.clicks||[]).map((c,i)=>`<tr><td>${i+1}</td><td>${c.id}</td><td>${name(c.feature)}</td><td>${c.main?"MAIN":"irrelevant"}</td><td>${c.t} ms</td></tr>`).join("");
+  return `<div class="res"><h2>Your results</h2>
+  <p><b>Condition:</b> ${COND} – ${COND_NAMES[COND]}<br><b>Demonstrated function:</b> ${DEMO?name(DEMO):"none"}</p>
+  <p><b>Exploration time:</b> ${Math.round(ex.rt/1000)} s · <b>Clicks:</b> ${ex.n_clicks} · <b>First click:</b> ${ex.first_click_ms??"n/a"} ms · <b>Found colour change:</b> ${ex.found_main?"yes":"no"}<br>
+  <b>Features found:</b> ${ex.features_found.map(name).join(", ")||"none"}</p>
+  <table><tr><th>#</th><th>Part</th><th>Feature</th><th>Type</th><th>Time</th></tr>${rows}</table>
+  <p><b>Chosen purpose:</b> ${name(p.purpose_choice)} ${p.chose_main?"(the main function)":""}</p>
+  <p><b>Good at hiding?</b> ${y.answer}</p>
+  <p><b>Most similar to:</b> ${m.choice} (${m.choice_type})</p></div>`},
+ on_finish:()=>jsPsych.data.get().localSave("json","animal_study.json")};
+
+/* ===== RUN ===== */
+const jsPsych=initJsPsych();
+jsPsych.data.addProperties({condition:COND,demo_feature:DEMO});
+jsPsych.run([intro("demo","demo_intro"),explore("demo"),
+  COND===3?intro("animal","cond3"):demoTrial(COND===1),
+  explore("animal"),purpose,yesno,match,results,
+  {type:BTN,stimulus:"<h2>Thank you!</h2>",choices:["Finish"],on_load:()=>say("done")}]);
+</script>
+</body>
+</html>

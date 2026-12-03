@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Willow Valley · recording script</title>
+<style>body{max-width:48rem;margin:3rem auto;padding:0 1rem;font:18px/1.55 system-ui;color:#193f50}h1,h2{line-height:1.15}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;text-align:left;border-bottom:1px solid #ccd8d7}section{break-inside:avoid}</style>
+<script src="materials.js"></script></head><body>
+<h1>Willow Valley recording script</h1><p>Participants visit both places in random order. All purpose questions follow the second visit.</p>
+<main></main>
+<script>
+const main=document.querySelector("main"),words=VisitWords;
+function line(parent,tag,text){const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;}
+line(main,"h2","Welcome");line(main,"p",words.welcome);
+for(const item of Object.values(Places)){
+  const section=document.createElement("section");main.append(section);line(section,"h2",item.name+" · "+item.place);
+  for(const text of [words.hub(item),words.travel(item),words.explore(item),words.back,words.instructions(item)])line(section,"p",text);
+  const table=document.createElement("table");section.append(table);
+  const header=table.insertRow();line(header,"th","Picture");line(header,"th","Question");
+  for(const [id,part] of Object.entries(item.parts)){const row=table.insertRow();line(row,"td",part[1]);line(row,"td",words.question(item,id));}
+  line(section,"p",words.best(item));line(section,"p",words.choose);
+}
+line(main,"p",words.end);
+</script></body></html>

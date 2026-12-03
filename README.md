@@ -6,11 +6,11 @@ Do children represent that an animal has **something it is for** even when they 
 
 Believing that a purpose exists need not be the same as knowing its content. The purpose-placeholder hypothesis distinguishes **purpose existence** (“this animal has something it is for”) from **purpose knowledge** (“I know what it is for”). The project asks whether children can hold the first representation without the second, and which descriptions they accept as possible elaborations of it. Keeping those questions separate helps us avoid treating an answer about what an animal does as evidence that the child attributes a purpose to it.
 
-The research pipeline is **candidate item generation → adult norming → child placeholder-elaboration study**. Adult norming is complete. The 20 selected properties are now in [Experiment 1](code/experiments/experiment1/README.md), the kids’ Animal Game.
+Adult norming and the 3D purpose-judgment pilot are complete. See the [results figures](figures/README.md) and the [Willow Valley study and reviewer](code/experiments/experiment1/pilot2/README.md). The next priority is to revise the [purpose-discovery study](code/experiment2/README.md) and collect adult pilot data to accompany the child work.
 
 ## Start here
 
-Read this README for the science, then [PROJECT_STATUS.md](PROJECT_STATUS.md) for current ownership, milestones, unresolved choices and handoff. The team is **Kate Shon (Project Lead), Dhruv Sahu (Member), and Ethan Fisher-Dayn (Member)**. No Backup has been selected. Kate coordinates the project and helps turn the conceptual question into a testable plan. Ethan’s confirmed immediate work is candidate-pool revision/development; an individual assignment for Dhruv remains to be agreed.
+Read this README for the science, then [PROJECT_STATUS.md](PROJECT_STATUS.md) for current ownership, milestones, unresolved choices and handoff. The team is **Kate Shon (Project Lead), Dhruv Sahu (Member), and Ethan Fisher-Dayn (Member)**. No Backup has been selected. Kate coordinates the project and helps turn the conceptual question into a testable plan. The team can begin the SPP abstract with the completed adult results while preparing the discovery pilot.
 
 Use the existing Dashboard project home and guided project introduction alongside the lab’s general GitHub/GitHub Desktop and Slack onboarding. Opening a resource does not grant private access. Supply your actual GitHub username through onboarding, request the intended repository access, and then clone this repository through GitHub Desktop. Keep general onboarding and CITI review separate from project work and study authorization.
 

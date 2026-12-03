@@ -1,5 +1,11 @@
 # Teleology & Placeholders — current status
 
+## December 3, 2026 checkpoint
+
+The [adult norming figure](figures/Norming/exp1_top_stacked.pdf) summarizes the feature selections from 100 adults. In the [3D purpose pilot](figures/experiment1/exp1_pilot2_purpose_responses.pdf), 30 adults made 150 best choices. Of those, 70 were ecological and 64 human-benefiting. The [figure guide](figures/README.md) gives the full breakdown for both questions.
+
+The immediate priority is to incorporate the team’s feedback into the [purpose-discovery materials](code/experiment2/README.md) and collect adult pilot data. The team can draft the SPP abstract using the two completed adult studies in the meantime.
+
 ## November 19, 2026 checkpoint
 
 Adult norming is complete with 100 participants. See the
@@ -48,13 +54,13 @@ The project focuses on purpose placeholders. Candidate generation precedes adult
 - Agree Dhruv’s first individual task and actual research deadlines with the team. Do not infer them from the lab-onboarding date.
 - Ethan’s lab onboarding, CITI certificate review, Slack workspace invitation/account match and actual GitHub username/access follow the existing member workflow. His Study Console access remains off. David sends the Slack invitation separately; resource links alone do not grant external permissions.
 
-## Latest checkpoint
+## September planning checkpoint (historical)
 
 No project Friday checkpoint or submitted candidate-pool completion receipt is recorded. The existing repository begins with template documentation and no experiment or analysis files. This documentation update records the current direction; it does not certify that scientific materials have been completed.
 
 Appropriate version-controlled work should be committed and pushed, including important unfinished work on a focused branch. Keep README and this status file accurate, and record operationally meaningful changes. Do not manufacture a weekly commit when nothing substantive or operationally relevant changed. Use the normal honest no-change/not-applicable checkpoint path when appropriate; do not invent branch or commit evidence.
 
-## Resume / handoff
+## September handoff (historical)
 
 1. Read [README.md](README.md), this status file, and the [Teleology Dashboard](https://explanation-lab-dashboard.web.app/#project/TELEOLOGY/overview), including Decisions and Open Questions.
 2. Consult the existing Paper Readings document for exploratory material; use the current four working categories and 25-per-category target above when revising it.
