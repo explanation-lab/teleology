@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-visitor-message-v1",key="willow.experiment2.pilot2.v1";
+  const version="willow-window-message-v2",key="willow.experiment2.pilot2.v2";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -12,7 +12,7 @@
   function newRun(){
     return {version,session:crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2),
       order:review?sites:shuffled(sites),card_orders:Object.fromEntries(sites.map(p=>[p,review?features(p):shuffled(features(p))])),
-      step:0,practice:{rotate:false,lid:false,switch:false},events:[],messages:[],choices:[],drafts:{},active_ms:{},open_action:null};
+      step:0,events:[],messages:[],choices:[],drafts:{},active_ms:{},open_action:null};
   }
   let run;
   if(!review){try{run=JSON.parse(sessionStorage.getItem(key));}catch{}}
@@ -22,16 +22,16 @@
     if(review)return;
     run.events.push({sequence:run.events.length+1,time:new Date().toISOString(),type,...fields});save();
   }
-  const steps=[{phase:"welcome",group:"start"},{phase:"practice",group:"start"}];
+  const steps=[{phase:"welcome",group:"start"}];
   for(const place of run.order){
     steps.push({phase:"travel",place},{phase:"preview",place},{phase:"explore",place});
     if(review)for(const feature of features(place))steps.push({phase:"action",place,feature});
-    steps.push({phase:"message",place},{phase:"return",place});
+    steps.push({phase:"message",place},{phase:"receipt",place},{phase:"return",place});
   }
   for(const place of run.order)steps.push({phase:"best_choice",place});
   steps.push({phase:"end",group:"end"});
   const visit=place=>run.order.indexOf(place)+1;
-  let epoch=0,current,stage,loading,goReview,updatePractice,started=null,clockKey=null;
+  let epoch=0,current,stage,loading,goReview,started=null,clockKey=null;
   function checkpoint(){
     if(started!==null){const now=performance.now();run.active_ms[clockKey]=(run.active_ms[clockKey]||0)+now-started;started=now;save();}
   }
@@ -80,25 +80,26 @@
     copy.append(h,p);bar.append(copy);const b=label?button(label,fn):null;if(b)bar.append(b);
     screen().append(bar);focus(h);return {p,b};
   }
-  function practiceDone(id){
-    run.practice[id]=true;save();updatePractice?.();
-  }
   const hooks={
-    rotate(place,angle,input){log("rotate",{place,angle_rad:+angle.toFixed(3),input});if(place==="practice")practiceDone("rotate");},
+    rotate(place,angle,input){log("rotate",{place,angle_rad:+angle.toFixed(3),input});},
     miss(place,input){log("touch_without_action",{place,input});},
     start(place,feature,input){
-      if(review)return;
+      if(review){
+        if(current.phase==="action"&&feature!==current.feature){
+          goReview(steps.findIndex(s=>s.phase==="action"&&s.place===place&&s.feature===feature));
+        }
+        return;
+      }
       const attempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.feature===feature).length;
       run.open_action={place,feature,attempt,visit:visit(place),action_id:run.events.length+1};
-      log("action_start",{...run.open_action,input,part:(place==="practice"?PracticeParts:Places[place].parts)[feature][0]});
+      log("action_start",{...run.open_action,input,part:Places[place].parts[feature][0]});
     },
     presented(place,feature,t){
       if(run.open_action)log("outcome_presented",{...run.open_action,animation_ms:Math.round(t*1000)});
-      if(place==="practice")practiceDone(feature);
     },
-    end(place,feature,t,complete){
+    end(place,feature,t,complete,reason,nextFeature){
       if(!run.open_action)return;
-      const a=run.open_action;run.open_action=null;log(complete?"action_complete":"action_interrupted",{...a,animation_ms:Math.round(t*1000)});
+      const a=run.open_action;run.open_action=null;log(complete?"action_complete":"action_interrupted",{...a,animation_ms:Math.round(t*1000),...(complete?{}:{reason,next_feature:nextFeature})});
     },
     failure(){showFailure();}
   };
@@ -120,32 +121,26 @@
       presented_order:shown.map(e=>e.feature),both_presented:["purpose","inside"].every(id=>shown.some(e=>e.feature===id)),
       exploration_active_ms:Math.round(run.active_ms["explore."+place]||0)};
   }
-  function pictureScreen(s,token){
-    const writing=s.phase==="message",layout=el("div",null,"note-layout"),figure=el("figure",null,"visitor-picture");
-    const photo=el("img");photo.alt=s.place==="meadow"?"The animal resting in Willow Meadow":"The object resting in the Village Workshop";
-    const picture="assets/"+s.place+"-view.jpg";photo.src=valleyAsset(picture);
-    figure.append(photo,el("figcaption","The next visitor’s picture"));
-    const copy=el("div",null,"note-copy"),title=writing?VisitWords.message:"This is what the next visitor will see.";
-    const h=el("h1",title);copy.append(el("p",Places[s.place].place,"eyebrow"),h);
-    const input=el("textarea"),b=button(writing?"Save message":"Explore",()=>{
-      if(token!==epoch||b.disabled)return;
-      if(writing){
-        if(!input.value.trim())return;
-        const row={place:s.place,visit:visit(s.place),prompt:title,text:input.value,visitor_picture:picture,rt_ms:elapsed(),...exposure(s.place)};
-        if(!review){run.messages.push(row);delete run.drafts[s.place];log("message_saved",{place:s.place,visit:visit(s.place)});}
-      }
-      move();
-    });
-    b.disabled=true;
-    if(writing){
-      const label=el("label","Your message");label.htmlFor="visitor-message";input.id=label.htmlFor;input.rows=3;
-      input.value=run.drafts[s.place]||"";input.autocomplete="off";
-      input.oninput=()=>{run.drafts[s.place]=input.value;checkpoint();save();b.disabled=!photoReady||!input.value.trim();};
-      copy.append(label,input);
-    }else copy.append(el("p","They can look at this picture. You get to explore."));
-    copy.append(b);layout.append(figure,copy);screen().append(layout);focus(h);
-    let photoReady=false;
-    photo.decode().then(()=>{if(epoch===token){photoReady=true;startClock();b.disabled=writing&&!input.value.trim();}}).catch(()=>{if(epoch===token)showFailure();});
+  function talk(line,label,fn){
+    const surface=screen("conversation"),dialogue=el("div",null,"dialogue"),text=el("div",null,"speech");
+    const name=el("p","Rowan","speaker"),h=el("h1",line);text.append(name,h);dialogue.append(text);
+    if(label)dialogue.append(button(label,fn));surface.append(dialogue);focus(h);return dialogue;
+  }
+  function writeMessage(s,token){
+    const place=s.place,bar=talk(VisitWords.message),paper=el("form",null,"writing-paper");
+    const label=el("label","To Rowan"),input=el("textarea"),send=button("Hand Rowan your note");
+    input.id="visitor-message";input.rows=2;input.autocomplete="off";label.htmlFor=input.id;
+    input.value=run.drafts[place]||"";send.type="submit";send.disabled=!input.value.trim();
+    input.oninput=()=>{run.drafts[place]=input.value;checkpoint();save();send.disabled=!input.value.trim();};
+    paper.append(label,input,send);bar.append(paper);
+    paper.onsubmit=e=>{
+      e.preventDefault();if(token!==epoch||!input.value.trim())return;
+      const row={place,visit:visit(place),prompt:VisitWords.message,text:input.value,recipient:"Rowan",
+        visitor_view:"fixed_window_at_rest",rt_ms:elapsed(),...exposure(place)};
+      run.messages=run.messages.filter(m=>m.place!==place);run.messages.push(row);delete run.drafts[place];
+      log("message_handed_over",{place,visit:visit(place)});move();
+    };
+    startClock();
   }
   function choice(s,token){
     const surface=screen("purpose-screen"),cards=el("div",null,"cards"),bar=el("footer",null,"caption");
@@ -173,35 +168,37 @@
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   async function render(follow=false){
-    checkpoint();started=null;clockKey=null;updatePractice=null;
+    checkpoint();started=null;clockKey=null;
     const token=++epoch,s=steps[run.step];current=s;stage?.interrupt();
-    const still=["preview","message","best_choice"].includes(s.phase);
+    const still=s.phase==="best_choice";
     world.inert=still;world.style.visibility=still?"hidden":"visible";
-    if(still){
-      stage?.pause();
-      if(s.phase==="best_choice")choice(s,token);else pictureScreen(s,token);
-      return;
-    }
+    if(still){stage?.pause();choice(s,token);return;}
     if(!stage)panel(null,"Opening Willow Valley…");
     try{await getStage();}catch(error){console.error(error);if(token===epoch)showFailure();return;}
-    if(token!==epoch){if(["preview","message","best_choice"].includes(current.phase))stage.pause();return;}
+    if(token!==epoch){if(current.phase==="best_choice")stage.pause();return;}
     const advance=()=>{if(epoch===token)move();};
     if(s.phase==="welcome"){
-      stage.show("hub",{pan:true});
-      panel(null,VisitWords.welcome,VisitWords.assignment,"Start visit",()=>{
+      stage.meet("hub","welcome");
+      talk(VisitWords.assignment,"Walk with Rowan",()=>{
         if(!review){enterFull();log("journey_started",{visit_order:[...run.order]});}advance();
       });
-    }else if(s.phase==="practice"){
-      stage.show("practice",{interactive:true});const {p,b}=footer("Try the controls","","Continue",advance);
-      updatePractice=()=>{
-        const next=!run.practice.rotate?"Drag sideways to look around the box. Use the left and right arrow keys if you prefer.":
-          !run.practice.lid?"Touch the lid to open the box. You can also use Tab and Enter to try a part.":
-          !run.practice.switch?"Touch the round button on the front.":"You’re ready to visit Willow Valley.";
-        p.textContent=next;b.disabled=!Object.values(run.practice).every(Boolean);
-      };updatePractice();
+    }else if(["preview","message","receipt"].includes(s.phase)){
+      const note=run.messages.find(m=>m.place===s.place);
+      const acknowledge=()=>{
+        if(token!==epoch)return;
+        if(!run.events.some(e=>e.type==="note_received"&&e.place===s.place))log("note_received",{place:s.place,visit:visit(s.place)});
+        talk("Thanks for bringing that back. I’ve got your note.",visit(s.place)===1?"Follow the trail":"Finish the walk",advance);
+      };
+      stage.meet(s.place,s.phase,note?.text||"",s.phase==="receipt"?acknowledge:null);
+      if(s.phase==="preview"){
+        log("visitor_window",{place:s.place,visit:visit(s.place),pose:"rest"});
+        const bar=talk(VisitWords.preview(Places[s.place]),"Step inside",()=>{
+          bar.querySelector("button").disabled=true;stage.goInside(advance);
+        });
+      }else if(s.phase==="message")writeMessage(s,token);
+      else screen("conversation");
     }else if(s.phase==="travel"||s.phase==="return"){
       const arriving=s.phase==="travel",from=arriving?"hub":s.place,to=arriving?s.place:"hub";
-      stage.show(from);
       const manual=review&&!follow;
       const {b}=footer(arriving?"On the way to "+Places[s.place].place:"Back to Willow Valley","",manual?"Continue":null,advance);
       if(b)b.hidden=true;
@@ -210,13 +207,13 @@
       stage.show(s.place,{interactive:true});startClock();
       if(!review&&!run.events.some(e=>e.type==="visit_enter"&&e.place===s.place))
         log("visit_enter",{place:s.place,visit:visit(s.place),available_features:features(s.place)});
-      footer(Places[s.place].place,"Drag to look around. Touch parts to see what happens.","Finish exploring",()=>{
+      footer(Places[s.place].place,"Click or tap a part to try it. Try another whenever you like. Drag sideways to look around.","Back to Rowan",()=>{
         if(token!==epoch)return;
         stage.interrupt();log("visit_exit",{place:s.place,visit:visit(s.place),active_ms:elapsed()});
         move(steps.findIndex(step=>step.phase==="message"&&step.place===s.place));
       });
     }else if(s.phase==="action"){
-      stage.show(s.place);footer(Places[s.place].place,Places[s.place].parts[s.feature][1]);stage.preview(s.feature);
+      stage.show(s.place,{interactive:true});footer(Places[s.place].place,Places[s.place].parts[s.feature][1]);stage.preview(s.feature);
     }else{
       stage.show("hub",{pan:true});
       if(!review&&!run.events.some(e=>e.type==="complete"))log("complete");

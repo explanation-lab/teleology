@@ -30,10 +30,11 @@ const Places = {
 
 const VisitWords = {
   welcome: "Welcome to Willow Valley",
-  assignment: "You’ll explore an unfamiliar animal and an unfamiliar object. Imagine another visitor will come after you. They’ll see a picture of each one, but they won’t be able to explore it. After each visit, you’ll leave them one message.",
-  message: "What’s the most important thing for the next visitor to know to understand what this is?",
+  assignment: "I’m Rowan. We’ll visit an animal and an object. I’ll stay at the window while you go inside and explore. Come back and tell me the most important thing I should know about each one.",
+  message: "What’s the most important thing I should know to understand what this is?",
+  preview: item => "I can see the "+(item===Places.meadow?"animal":"object")+" through the glass. I can’t reach it from here. Will you go inside and take a closer look?",
   best: item => "If someone asked you what "+item.plural+" are for, which answer do you think is the best one?"
 };
-const PracticeParts = {lid:["Lid"], switch:["Round button"]};
+
 
 function valleyAsset(path){return window.valleyBundledAssets?.[path]||path;}

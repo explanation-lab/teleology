@@ -2,12 +2,12 @@
 window.ValleyReview={
   open(steps,render){
     const $=id=>document.getElementById(id),site=$("review-animal"),screen=$("review-screen"),tools=$("review-tools");
-    const names={welcome:"Welcome and visitor instructions", practice:"Try the practice object",
-      travel:"Journey to site", preview:"The next visitor’s picture", explore:"Explore freely", return:"Journey back",
-      action:"Play", message:"Write one message", best_choice:"Best purpose · follow-up", end:"Thank you"};
+    const names={welcome:"Meet Rowan at the trailhead",
+      travel:"Journey to site", preview:"At the viewing window", explore:"Explore freely", return:"Journey back",
+      action:"Play", message:"Write to Rowan", receipt:"Rowan receives the note", best_choice:"Best purpose · follow-up", end:"Thank you"};
     const list=steps.map(s=>({...s,id:[s.place,s.phase,s.feature].filter(Boolean).join("."),group:s.group||s.place,
       label:names[s.phase]+(s.feature?" · "+Places[s.place].parts[s.feature][1].toLowerCase():"")}));
-    site.add(new Option("Welcome & practice","start"));
+    site.add(new Option("Meet Rowan","start"));
     for(const [id,p] of Object.entries(Places))site.add(new Option(p.name+" · "+p.place,id));
     site.add(new Option("End of visit","end"));
     let current=0;
@@ -26,7 +26,7 @@ window.ValleyReview={
       if(index<0||index>=list.length)return;
       current=index;const s=list[index],groups=new Map();site.value=s.group;screen.replaceChildren();
       for(const step of list.filter(item=>item.group===s.group)){
-        const block={action:"Interactions",message:"Visitor message",best_choice:"After both messages"}[step.phase]||"Visit";
+        const block={action:"Interactions",message:"Visitor message",receipt:"Visitor message",best_choice:"After both messages"}[step.phase]||"Visit";
         if(!groups.has(block)){const g=document.createElement("optgroup");g.label=block;groups.set(block,g);screen.append(g);}
         groups.get(block).append(new Option(step.label,step.id));
       }
