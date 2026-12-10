@@ -223,7 +223,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
       // A reviewer may hold a completed ride or climb before choosing Continue.
       const exterior=mode==="ascent"||mode==="descent";
       received=visitor.tick(dt,reduced,progress,exterior?1:0);
-      setCamera(visitor.camera(camera.aspect,exterior));
+      setCamera(visitor.camera(camera.aspect,exterior));trackSpeaker();
     }else if(s){
       if(action)action.elapsed=Math.min(duration,action.elapsed+dt);
       const id=action?.id,u=(action?.elapsed||0)/duration;
@@ -251,5 +251,18 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   }
   stations.meadow.tick(null,0,0);stations.workshop.tick(null,0,0);setCamera(frame("hub",null,0));
   resume();
-  return {show,meet,speaking:visitor.speaking,operate,climb,travel,arm(fn){control=fn;},interrupt,pause,resume,preview(id){startAction(id,true);}};
+  // Keep the balloon attached while Rowan turns, and when the camera resizes.
+  let followSpeaker=null,lastSpeakerX=NaN,lastSpeakerY=NaN;
+  function trackSpeaker(){
+    if(!followSpeaker)return;
+    const p=speakerPosition();
+    if(Number.isNaN(lastSpeakerX)||Math.abs(p.x-lastSpeakerX)+Math.abs(p.y-lastSpeakerY)>1.5){
+      lastSpeakerX=p.x;lastSpeakerY=p.y;followSpeaker(p);
+    }
+  }
+  function speakerPosition(){
+    const p=visitor.mouthPosition(screenPoint).project(camera);
+    return {x:(1+p.x)*width/2,y:(1-p.y)*height/2};
+  }
+  return {show,meet,speakerPosition,onSpeakerMove(fn){followSpeaker=fn;lastSpeakerX=NaN;},speaking:visitor.speaking,operate,climb,travel,arm(fn){control=fn;},interrupt,pause,resume,preview(id){startAction(id,true);}};
 }

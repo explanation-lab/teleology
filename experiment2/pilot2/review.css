@@ -4,10 +4,9 @@
 #review-panel strong{font-size:15px;font-weight:850}
 #review-tools{border-top:1px solid #dde6e6;padding:10px 14px 13px;display:grid;gap:7px}
 #review-tools label{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:6px}
-#review-panel select,#review-panel button{color:#16455b;background:#fff;border:1px solid #b1c6cf;border-radius:6px;font:inherit}
+#review-panel select{color:#16455b;background:#fff;border:1px solid #b1c6cf;border-radius:6px;font:inherit}
 #review-panel select{padding:5px 3px;max-width:245px}
-#review-panel button{padding:4px 10px;font-weight:770;min-height:30px}
-#review-panel button:hover:enabled{background:#edf5f6}
+#review-panel button{border-radius:6px;font:inherit;padding:4px 10px;font-weight:770;min-height:30px}
 #review-panel button:disabled{opacity:.45}
 
 #review-tools #review-labels{display:flex;align-items:center;gap:7px;padding:3px 0}

@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-gondola-dialogue-v4",key="willow.experiment2.pilot2.v4";
+  const version="willow-gondola-dialogue-v5",key="willow.experiment2.pilot2.v5";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -123,76 +123,78 @@
       presented_order:shown.map(e=>e.feature),both_presented:["purpose","inside"].every(id=>shown.some(e=>e.feature===id)),
       exploration_active_ms:Math.round(run.active_ms["explore."+place]||0)};
   }
-  function talk(line,label,fn){
-    const surface=screen("conversation"),dialogue=el("div",null,"dialogue"),text=el("div",null,"speech");
-    const name=el("p","Rowan","speaker"),h=el("h1",line);text.append(name,h);dialogue.append(text);
-    if(label)dialogue.append(button(label,fn));surface.append(dialogue);focus(h);return dialogue;
-  }
   let stopSpeech=null;
-  function guidedTalk(sentences,label,act,onReady){
-    const surface=screen("guided-conversation"),stack=el("div",null,"bubble-stack");
-    const bubble=el("div",null,"rowan-bubble"),name=el("h1","Rowan","bubble-name");
-    const passage=el("div",null,"bubble-words"),live=el("div",null,"spoken-transcript");
-    passage.setAttribute("aria-hidden","true");
-    live.setAttribute("role","log");live.setAttribute("aria-label","Rowan’s words");
-    live.setAttribute("aria-live","polite");live.setAttribute("aria-relevant","additions");
-    const words=[];
-    for(const sentence of sentences){
-      const line=el("p");
-      for(const word of sentence.split(" ")){
-        const span=el("span",word,"unspoken");
-        line.append(span," ");words.push(span);
-      }
-      passage.append(line);
+  function talk(script,label,act,onReady){
+    const sentences=Array.isArray(script)?script:[script];
+    const surface=screen("conversation"),stack=el("div",null,"bubble-stack");
+    const bubble=el("div",null,"rowan-bubble"),words=el("p",null,"bubble-words");
+    words.setAttribute("aria-live","polite");words.setAttribute("aria-atomic","true");
+    bubble.setAttribute("role","group");bubble.setAttribute("aria-label","Rowan");
+    const ns="http://www.w3.org/2000/svg",drawing=document.createElementNS(ns,"svg");
+    const outline=document.createElementNS(ns,"path");
+    drawing.setAttribute("aria-hidden","true");drawing.append(outline);bubble.append(drawing,words);
+    const b=label?button(label,()=>act("button")):null;
+    if(b){b.hidden=true;b.disabled=true;stack.append(bubble,b);}else stack.append(bubble);
+    surface.append(stack);
+    // A single closed outline forms both the curved balloon and its tapered tail.
+    // Place the tip beside Rowan’s projected mouth in either tablet orientation.
+    function position(mouth=stage.speakerPosition()){
+      if(!surface.isConnected)return;
+      const w=bubble.offsetWidth,h=bubble.offsetHeight;
+      const x=Math.max(10,Math.min(innerWidth-w-12,mouth.x+Math.min(65,innerWidth*.045)));
+      const y=Math.max(12,Math.min(innerHeight-h-66,mouth.y-h-Math.min(32,innerHeight*.035)));
+      stack.style.left=x+"px";stack.style.top=y+"px";
+      const tx=mouth.x-x+11,ty=mouth.y-y-4;
+      outline.setAttribute("d",
+        "M "+w*.50+" 1.6 C "+w*.84+" 0 "+(w-1.6)+" "+h*.15+" "+(w-1.6)+" "+h*.49+
+        " S "+w*.84+" "+(h-1.6)+" "+w*.50+" "+(h-1.6)+
+        " Q "+w*.36+" "+h+" "+w*.27+" "+h*.94+
+        " Q "+w*.15+" "+(h+8)+" "+tx+" "+ty+
+        " Q "+w*.11+" "+h*.86+" "+w*.12+" "+h*.78+
+        " Q 1.6 "+h*.68+" 1.6 "+h*.49+" C 1.6 "+h*.17+" "+w*.18+" 1.6 "+w*.50+" 1.6 Z");
     }
-    const action=el("div",null,"bubble-action"),b=button(label,()=>act("button"));
-    b.hidden=true;b.disabled=true;action.append(b);bubble.append(name,passage,live);
-    stack.append(bubble,action);surface.append(stack);focus(name);
-    let cursor=0,timer=null,deadline=0,remaining=0;
+    let next=0,timer=null,deadline=0,remaining=0,finished=false;
+    const briefing=["welcome","preview"].includes(current.phase);
     function schedule(delay){
       remaining=delay;
       if(!document.hidden){
         deadline=performance.now()+delay;
-        timer=setTimeout(()=>{timer=null;reveal();},delay);
+        timer=setTimeout(()=>{timer=null;deliver();},delay);
       }
     }
-    function fitBubble(){
-      if(cursor){
-        const last=words[cursor-1];
-        bubble.style.setProperty("--spoken-depth",(last.offsetTop+last.offsetHeight)+"px");
-      }
+    function ready(){
+      finished=true;stage.speaking(false);
+      if(b){b.hidden=false;b.disabled=false;}
+      if(briefing)log("briefing_complete",{phase:current.phase,place:current.place||"hub",active_ms:elapsed()});
+      onReady?.();
     }
-    function reveal(){
+    function deliver(){
       if(!surface.isConnected)return;
       if(document.hidden){remaining=0;return;}
-      if(cursor===words.length){
-        b.hidden=false;b.disabled=false;stage.speaking(false);
-        log("briefing_complete",{phase:current.phase,place:current.place||"hub",active_ms:elapsed()});
-        onReady?.();
-        return;
-      }
-      // Measure the actual wrapped line, including on a resized tablet.
-      const top=words[cursor].offsetTop,spoken=[];
-      while(cursor<words.length&&words[cursor].offsetTop===top){
-        const word=words[cursor++];word.classList.remove("unspoken");spoken.push(word.textContent);
-      }
-      fitBubble();live.append(el("p",spoken.join(" ")));
-      schedule(Math.max(1050,Math.min(3100,230*spoken.length+250)));
+      if(next===sentences.length){ready();return;}
+      const sentence=sentences[next++];words.textContent=sentence;position();
+      if(!briefing&&sentences.length===1){ready();return;}
+      schedule(Math.max(1900,650+sentence.split(/\s+/).length*330));
     }
     function visibility(){
       if(document.hidden&&timer!==null){
         clearTimeout(timer);timer=null;remaining=Math.max(0,deadline-performance.now());
-      }else if(!document.hidden&&b.hidden&&timer===null)schedule(remaining);
+      }else if(!document.hidden&&!finished&&timer===null)schedule(remaining);
     }
-    const size=new ResizeObserver(fitBubble);size.observe(passage);
-    document.addEventListener("visibilitychange",visibility);
+    const size=new ResizeObserver(()=>position());size.observe(bubble);size.observe(surface);
+    stage.onSpeakerMove(position);
+    // Refresh the anchor after the 3D camera has adopted a new viewport.
+    let frame=0;
+    function resized(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>position());});}
+    window.addEventListener("resize",resized);document.addEventListener("visibilitychange",visibility);
     stopSpeech=()=>{
-      clearTimeout(timer);size.disconnect();document.removeEventListener("visibilitychange",visibility);
-      stage.speaking(false);stopSpeech=null;
+      clearTimeout(timer);cancelAnimationFrame(frame);size.disconnect();
+      window.removeEventListener("resize",resized);document.removeEventListener("visibilitychange",visibility);
+      stage.onSpeakerMove(null);stage.speaking(false);stopSpeech=null;
     };
-    stage.speaking(true);
-    if(document.hidden)schedule(0);else reveal();
-    return b;
+    focus(bubble);stage.speaking(true);
+    if(document.hidden)schedule(0);else deliver();
+    return {surface,b};
   }
   function carriedKey(){
     const badge=el("div","Window key","carried-key");
@@ -204,14 +206,9 @@
     if(s.phase==="preview")log("visitor_window",{place:s.place,visit:visit(s.place),pose:"rest"});
     startClock();
     let b,readyAt=elapsed();
-    if(s.phase==="preview"){
-      b=guidedTalk(VisitWords.preview(Places[s.place]),step.label,act,()=>{
-        readyAt=elapsed();stage.arm(act);
-      });
-    }else{
-      b=talk(step.line,step.label,()=>act("button")).querySelector("button");
-      stage.arm(act);
-    }
+    ({b}=talk(step.line||VisitWords.preview(Places[s.place]),step.label,act,()=>{
+      readyAt=elapsed();stage.arm(act);
+    }));
     function act(input){
       if(token!==epoch||b.disabled)return;
       b.disabled=true;const rt=elapsed();
@@ -224,7 +221,7 @@
     if(["ladder","unlock"].includes(s.phase))carriedKey();
   }
   function writeMessage(s,token){
-    const place=s.place,bar=talk(VisitWords.message),paper=el("form",null,"writing-paper");
+    const place=s.place,bar=talk(VisitWords.message).surface,paper=el("form",null,"writing-paper");
     const label=el("label","To Rowan"),input=el("textarea"),send=button("Hand Rowan your note");
     input.id="visitor-message";input.rows=2;input.autocomplete="off";label.htmlFor=input.id;
     input.value=run.drafts[place]||"";send.type="submit";send.disabled=!input.value.trim();
@@ -276,7 +273,7 @@
     const advance=()=>{if(epoch===token)move();};
     if(s.phase==="welcome"){
       stage.meet("hub","welcome");startClock();
-      guidedTalk(VisitWords.assignment,"Explore",()=>{
+      talk(VisitWords.assignment,"Explore",()=>{
         if(!review){enterFull();log("journey_started",{visit_order:[...run.order]});}advance();
       });
     }else if(LiftControls[s.phase]){
@@ -287,7 +284,7 @@
         if(token!==epoch)return;
         if(!run.events.some(e=>e.type==="note_received"&&e.place===s.place))log("note_received",{place:s.place,visit:visit(s.place)});
         const first=visit(s.place)===1;
-        talk("Thanks for bringing that back. I’ve got your note.",first?"Ride to the next stop":"Ride back with Rowan",
+        talk(["Thanks for bringing that back.","I’ve got your note."],first?"Ride to the next stop":"Ride back with Rowan",
           first?()=>move(steps.findIndex(step=>step.phase==="travel"&&step.place===run.order[1])):advance);
       };
       stage.meet(s.place,s.phase,note?.text||"",s.phase==="receipt"?acknowledge:null);
@@ -305,18 +302,18 @@
         if(b)b.hidden=false;else advance();
       };
       if(ladder)stage.climb(s.place,s.phase,arrived);else stage.travel(from,to,arrived);
-    }else if(s.phase==="explore"){
+    }else if(s.phase==="explore"||s.phase==="action"){
       stage.show(s.place,{interactive:true});startClock();
       if(!review&&!run.events.some(e=>e.type==="visit_enter"&&e.place===s.place))
         log("visit_enter",{place:s.place,visit:visit(s.place),available_features:features(s.place)});
-      footer("Click or tap anywhere on the "+(s.place==="meadow"?"animal":"object")+".","Drag sideways to see another side. Explore as much as you like.","Return",()=>{
+      const leave=button("Return",()=>{
         if(token!==epoch)return;
         stage.interrupt();log("visit_exit",{place:s.place,visit:visit(s.place),active_ms:elapsed()});
         move(steps.findIndex(step=>step.phase==="ascent"&&step.place===s.place));
       });
-      carriedKey();
-    }else if(s.phase==="action"){
-      stage.show(s.place,{interactive:true});footer(Places[s.place].place,Places[s.place].parts[s.feature][1]);stage.preview(s.feature);carriedKey();
+      leave.classList.add("return-control");screen().append(leave);
+      document.querySelector("#world").focus({preventScroll:true});
+      if(s.phase==="action")stage.preview(s.feature);
     }else{
       stage.meet("hub","end");
       if(!review&&!run.events.some(e=>e.type==="complete"))log("complete");

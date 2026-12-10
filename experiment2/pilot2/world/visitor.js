@@ -1,6 +1,6 @@
 // Rowan rides in the same cabin as the participant and stays aboard at each stop.
 function makeVisitor(valley) {
-  const T=THREE,{v,group,mesh,box,oval,beam,setBeam,tube,casting,paint,ramp}=Model;
+  const T=THREE,{v,group,mesh,box,oval,tube,casting,paint,ramp}=Model;
   const root=group(valley.scene),frame=group(root),lift=buildLift(root);
   const trim=paint(0x315a52,.16),brass=paint(0xca9c51,.48);
   const skin=0xb67551, hair=0x3c2929, jacket=0x407e80, scarf=0xd8603b, hat=0xedb653;
@@ -53,29 +53,69 @@ function makeVisitor(valley) {
   oval(face,hat,0,.24,-.015,.315,.17,.283);
   oval(face,0xcb8a37,0,.21,.032,.323,.058,.298);
   oval(face,hat,0,.21,.173,.342,.037,.29);
-  // Extend one finger along the line from Rowan’s hand to the actual resting target.
-  const finger=beam(root,skin,v(),v(0,1,0),.034),fingertip=oval(root,skin,0,0,0,.034,.034,.034);
-  const arms=[-1,1].map(side=>{
-    const sleeve=beam(root,jacket,v(),v(0,1,0),.134),cuff=beam(root,0x325d60,v(),v(0,1,0),.119);
-    const fore=beam(root,skin,v(),v(0,1,0),.075),palm=oval(root,skin,0,0,0,.10,.119,.077);
-    const thumb=oval(root,skin,0,0,0,.044,.066,.044);
-    const fingers=side<0?[-1.5,-.5,.5,1.5].map(()=>oval(root,skin,0,0,0,.025,.07,.024)):[];
-    return (goal,bend,wave=0,point=0)=>{
-      const shoulder=root.worldToLocal(torso.localToWorld(v(side*.272,.50,0)));
-      const elbow=shoulder.clone().lerp(goal,.55).add(bend);
-      const wrist=elbow.clone().lerp(goal,.43);
-      setBeam(sleeve,shoulder,elbow,.13);setBeam(cuff,elbow,wrist,.105);setBeam(fore,wrist,goal,.075);
-      palm.position.copy(goal);palm.scale.y=.119-point*.036;
-      thumb.position.copy(goal).add(v(-side*(.074+wave*.021),.018+wave*.035,.038));
-      for(const [i,digit] of fingers.entries()){
-        digit.visible=wave>.06;
-        if(!digit.visible)continue;
-        const spread=i-1.5;
-        digit.position.copy(goal).add(v(spread*.047,.07+wave*(.063-.009*Math.abs(spread)),.003));
-        digit.rotation.z=-spread*.12;digit.scale.y=wave*(.083-.012*Math.abs(spread));
+  function makeArm(side){
+    // The sleeve follows the shoulder, elbow and wrist as one tapered surface.
+    const rings=[[-.07,.024],[0,.094],[.12,.123],[.30,.116],[.45,.104],[.5,.103],
+      [.55,.102],[.72,.097],[.88,.086],[.90,.090],[.98,.085],[1,.075]];
+    const sides=16,geometry=new T.BufferGeometry(),indices=[];
+    const positions=new T.Float32BufferAttribute(rings.length*sides*3,3);
+    positions.setUsage(T.DynamicDrawUsage);geometry.setAttribute("position",positions);
+    for(let r=0;r<rings.length-1;r++){
+      for(let j=0;j<sides;j++){
+        const i=r*sides+j,k=r*sides+(j+1)%sides;
+        indices.push(i,i+sides,k,k,i+sides,k+sides);
       }
+    }
+    geometry.setIndex(indices);
+    const cuffStart=9*sides*6;
+    geometry.addGroup(0,cuffStart,0);geometry.addGroup(cuffStart,indices.length-cuffStart,1);
+    const sleeve=mesh(root,geometry,jacket);sleeve.material=[paint(jacket),paint(0x35696c)];
+    sleeve.frustumCulled=false;
+    const hand=group(root);
+    oval(hand,skin,0,.017,0,.061,.064,.046);
+    oval(hand,skin,0,.080,0,.078,.088,.049);
+    // The rounded fingertips overlap at their bases and follow the palm as a unit.
+    const lengths=[.048,.055,.053,.042];
+    lengths.forEach((length,i)=>{
+      const digit=oval(hand,skin,side*(i-1.5)*.034,.139,0,.023,length,.032);
+      digit.rotation.x=.13;digit.rotation.z=-side*(i-1.5)*.055;
+    });
+    const thumb=oval(hand,skin,-side*.069,.078,.013,.029,.055,.030);
+    thumb.rotation.z=side*.60;
+    const normal=v(),tangent=v(),across=v(),bend=v(),center=v(),axis=v(),elbow=v(),wrist=v();
+    const handX=v(),handY=v(),handZ=v(),basis=new T.Matrix4();
+    const upper=.39,lower=.35;
+    return (shoulder,goal,pole,direction,palmNormal,pose)=>{
+      axis.subVectors(goal,shoulder);
+      const reach=T.MathUtils.clamp(axis.length(),.14,upper+lower-.007);
+      axis.normalize();wrist.copy(shoulder).addScaledVector(axis,reach);
+      bend.copy(pole).addScaledVector(axis,-pole.dot(axis)).normalize();
+      const along=(upper*upper-lower*lower+reach*reach)/(2*reach);
+      elbow.copy(shoulder).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,upper*upper-along*along)));
+      normal.crossVectors(axis,bend).normalize();
+      const upperDir=v().subVectors(elbow,shoulder),lowerDir=v().subVectors(wrist,elbow);
+      const turnIn=elbow.clone().addScaledVector(upperDir,-.23),turnOut=elbow.clone().addScaledVector(lowerDir,.23);
+      rings.forEach(([t,radius],r)=>{
+        if(t<=.385){center.copy(shoulder).addScaledVector(upperDir,2*t);tangent.copy(upperDir);}
+        else if(t>=.615){center.copy(wrist).addScaledVector(lowerDir,-2*(1-t));tangent.copy(lowerDir);}
+        else{
+          const u=(t-.385)/.23;
+          center.copy(turnIn).multiplyScalar((1-u)**2).addScaledVector(elbow,2*u*(1-u)).addScaledVector(turnOut,u*u);
+          tangent.copy(upperDir).lerp(lowerDir,u);
+        }
+        across.crossVectors(normal,tangent.normalize()).normalize();
+        for(let j=0;j<sides;j++){
+          const a=j*2*Math.PI/sides,c=radius*Math.cos(a),d=radius*Math.sin(a);
+          positions.setXYZ(r*sides+j,center.x+c*normal.x+d*across.x,center.y+c*normal.y+d*across.y,center.z+c*normal.z+d*across.z);
+        }
+      });
+      positions.needsUpdate=true;geometry.computeVertexNormals();
+      hand.position.copy(wrist);handY.copy(lowerDir).normalize().lerp(direction,pose).normalize();
+      handX.crossVectors(handY,palmNormal).normalize();handZ.crossVectors(handX,handY);
+      hand.quaternion.setFromRotationMatrix(basis.makeBasis(handX,handY,handZ));
     };
-  });
+  }
+  const arms=[makeArm(-1),makeArm(1)];
   const paper=group(root),paperInk=sheet(640,416);
   const paperMaterial=new T.MeshBasicMaterial({map:paperInk.tex});
   mesh(paper,new T.PlaneGeometry(.65,.42),paperMaterial);
@@ -147,25 +187,35 @@ function makeVisitor(valley) {
     mouth.scale.y=.006+(speaking&&!reduced?.024*Math.sin(age*8.5)**2:0);
     const blink=1-.91*Math.exp(-Math.pow(((age+1.3)%4.7-.11)/.056,2));eyes.forEach(e=>e.scale.y=blink);
     root.updateWorldMatrix(true,true);
-    const left=v(-1.65,.99,.79).lerp(v(-1.88,2.28,.86),wave);
-    if(wave&&!reduced){left.x+=wave*.16*Math.sin(6.8*age);left.y+=wave*.05*Math.cos(6.8*age);}
-    const right=v(-1.0,1.17,.87).lerp(v(-.54,1.49,.10),point);
-    finger.visible=fingertip.visible=point>.08;
-    if(finger.visible){
-      const knuckle=right.clone().add(v(.078,.042,0));
-      const tip=knuckle.clone().addScaledVector(target.clone().sub(knuckle).normalize(),.29*point);
-      setBeam(finger,knuckle,tip,.034);fingertip.position.copy(tip);
-    }
-    if(mode==="message")right.lerp(v(-.87,1.26,1.07),.87);
     paper.position.lerpVectors(v(.44,.83,2.15),v(-1.25,1.48,1.03),give);
     if(mode==="receipt"){
       paper.position.y+=.22*Math.sin(Math.PI*give);const turn=reduced?1:ramp(age,1.42,2.26);
       paper.rotation.set(-.55+.32*give,-.16*give+Math.PI*turn,-.11+.16*give);
-      left.lerp(paper.position.clone().add(v(-.275,-.12,.011)),give);
-      right.lerp(paper.position.clone().add(v(.275,-.12,.011)),give);
     }
-    arms[0](left,v(-.12-.13*wave,-.11,.055),wave);arms[1](right,v(.13,-.10,.115),0,point);
+    for(const [i,side] of [-1,1].entries()){
+      const shoulder=root.worldToLocal(torso.localToWorld(v(side*.26,.51,0)));
+      const wrist=root.worldToLocal(body.localToWorld(v(side*.34,.84,.12)));
+      const pole=v(side*.74,-.40,-.55),direction=v(0,-1,0),palmNormal=v(-side*.65,0,.70);
+      let pose=0;
+      if(side<0){
+        const swing=reduced?0:Math.sin(age*5.4);
+        wrist.lerp(shoulder.clone().add(v(-.36+.035*swing,.40,.13)),wave);
+        pole.lerp(v(-1,-.65,.08),wave);direction.lerp(v(-.18+.36*swing,1,.06).normalize(),wave);
+        palmNormal.lerp(v(.18,0,1),wave);
+        // A relaxed, palm-up reach leads the eye to the site without singling out a feature.
+        wrist.lerp(shoulder.clone().add(v(.665,-.125,-.18)),point);
+        pole.lerp(v(.14,-1,.25),point);
+        const present=v(.80,-.06,-.39).lerp(target.clone().sub(wrist).normalize(),.30).normalize();
+        direction.lerp(present,point);palmNormal.lerp(v(.05,.95,.45),point);
+        pose=wave+point;
+      }
+      if(mode==="receipt"){
+        wrist.lerp(paper.position.clone().add(v(side*.32,-.23,.016)),give);
+        direction.lerp(v(-side*.27,.96,0),give);palmNormal.lerp(v(0,0,1),give);pose=give;
+      }
+      arms[i](shoulder,wrist,pole,direction.normalize(),palmNormal.normalize(),pose);
+    }
     return mode==="receipt"&&give>=1;
   }
-  return {root,set,dock,camera,tick,pointAt,speaking(value){speaking=value;},targets:lift.targets};
+  return {root,set,dock,camera,tick,pointAt,mouthPosition(out){return face.localToWorld(out.set(0,-.11,.244));},speaking(value){speaking=value;},targets:lift.targets};
 }

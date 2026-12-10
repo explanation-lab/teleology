@@ -40,11 +40,13 @@ const VisitWords = {
   ],
   message: "What’s the most important thing I should know to understand what this is?",
   preview: item => [
-    "See that "+(item===Places.meadow?"animal":"object")+" out the window? Explore it as much as you like.",
+    "See that "+(item===Places.meadow?"animal":"object")+" out the window?",
+    "Explore it as much as you like.",
     "Click or tap anywhere on it to see what happens.",
     "Drag sideways to look at it from different sides.",
     "When you’re done, click Return to climb back up to me.",
-    "Before you climb down, shut the window so I can’t watch you explore. Lock it and take the key with you."
+    "Before you climb down, shut the window so I can’t watch you explore.",
+    "Lock it and take the key with you."
   ],
   best: item => "If someone asked you what "+item.plural+" are for, which answer do you think is the best one?"
 };
@@ -52,9 +54,9 @@ const VisitWords = {
 const LiftControls = {
   preview: {label:"Shut the window",event:"window_shut"},
   lock: {line:"Turn the key to lock the window.",label:"Lock the window",event:"window_locked"},
-  take_key: {line:"Take the brass key with you. You’ll need it when you come back.",label:"Take the key",event:"key_taken"},
-  ladder: {line:"The rope ladder is under the hatch. I’ll wait here.",label:"Climb down the rope ladder",event:"descent_started"},
-  unlock: {line:"Welcome back! Use your key to unlock the window.",label:"Unlock the window",event:"window_unlocked"},
+  take_key: {line:["Take the brass key with you.","You’ll need it when you come back."],label:"Take the key",event:"key_taken"},
+  ladder: {line:["The rope ladder is under the hatch.","I’ll wait here."],label:"Climb down the rope ladder",event:"descent_started"},
+  unlock: {line:["Welcome back!","Use your key to unlock the window."],label:"Unlock the window",event:"window_unlocked"},
   open_window: {line:"Open the window so I can see again.",label:"Open the window",event:"window_opened"}
 };
 
