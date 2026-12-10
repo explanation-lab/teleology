@@ -6,12 +6,13 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   const valley=createValleyScene(renderer),camera=valley.camera,aim=v();
   const visitor=makeVisitor(valley);visitor.root.visible=false;
   const stations={meadow:await makeMeadow(valley),workshop:makeWorkshop(valley)};
+  const cable=makeCableway(valley,stations);
   for(const place of completedOutcomes)stations[place].setPurposeComplete(true);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const raycaster=new T.Raycaster(),pointer=new T.Vector2(),screenPoint=v();
   const markers=new Map();
   const duration=6.2;
-  let conversation=false,closingWindow=null,approach=null,onReceived=null;
+  let conversation=false,mode="",operation=null,control=null,onReceived=null;
   let place="hub",journey=null,action=null,clock=0,lastFrame=null,active=true,allowInput=true,raf=0;
   let yaw=0,slowFrames=0;
   let width=0,height=0,positionDirty=true,lookOffset=0,drag=null,canLook=false,panTime=0,panAcross=false,onOrbitEnd=null;
@@ -39,6 +40,17 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     return {eye:look.clone().add(offset),look,fov};
   }
   function setCamera(f){camera.position.copy(f.eye);aim.copy(f.look);camera.fov=f.fov;camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();}
+  const cabinBounds=new T.Box3(v(-3.45,-1.25,-1.05),v(3.45,4.85,5.10));
+  const sightLine=new T.Ray(),localEye=v(),localAim=v(),intersection=v();
+  function clearFieldView(view){
+    // Near the suspended car, cut away its foreground wall before it can cover
+    // the target. Keep the parked lift visible from unobstructed ground angles.
+    visitor.root.worldToLocal(localEye.copy(view.eye));
+    visitor.root.worldToLocal(localAim.copy(view.look));
+    sightLine.origin.copy(localEye);sightLine.direction.subVectors(localAim,localEye).normalize();
+    const hit=sightLine.intersectBox(cabinBounds,intersection);
+    visitor.root.visible=!(cabinBounds.containsPoint(localEye)||hit&&localEye.distanceToSquared(hit)<localEye.distanceToSquared(localAim));
+  }
   function enableParts(){
     overlay.replaceChildren();markers.clear();
     if(!stations[place]||journey||!allowInput)return;
@@ -87,6 +99,17 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     yaw=T.MathUtils.clamp(yaw+amount,-Math.PI,Math.PI);positionDirty=true;
     if(source==="keyboard")callbacks.rotate(place,yaw,source);
   }
+  function onHardware(e){
+    if(!control||operation||journey)return false;
+    const rect=canvas.getBoundingClientRect();
+    pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
+    raycaster.setFromCamera(pointer,camera);
+    return raycaster.intersectObjects(visitor.targets(mode),true).some(hit=>{
+      for(let node=hit.object;node;node=node.parent)if(!node.visible)return false;
+      return true;
+    });
+  }
+  canvas.addEventListener("click",e=>{if(onHardware(e))control("scene");});
   canvas.addEventListener("pointerdown",e=>{
     if(e.button!==0||!e.isPrimary||(!canLook&&!allowInput)||journey)return;
     drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,moved:false,id:e.pointerId,target:hit(e,true)};
@@ -98,7 +121,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=7)drag.moved=true;
       if(drag.moved){rotate((drag.lastX-e.clientX)/width*5.2,"pointer");drag.lastX=e.clientX;}
     }
-    canvas.style.cursor=drag?.moved?"grabbing":(hit(e)?"pointer":canLook||allowInput?"grab":"");
+    canvas.style.cursor=drag?.moved?"grabbing":(onHardware(e)||hit(e)?"pointer":canLook||allowInput?"grab":"");
   });
   canvas.addEventListener("pointerup",e=>{
     if(!drag||drag.id!==e.pointerId)return;
@@ -123,48 +146,41 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   }
   function show(to,{interactive=false,pan=false,orbit=false,onOrbitComplete=null}={}){
     interrupt();
-    conversation=false;visitor.root.visible=false;closingWindow=null;approach=null;onReceived=null;
+    conversation=false;visitor.root.visible=false;operation=null;control=null;onReceived=null;
     for(const [id,station] of Object.entries(stations))station.setPurposeComplete(!reviewing&&completedOutcomes.has(id));
     stations[place]?.tick(null,0,clock);
     journey=null;place=to;allowInput=interactive;canLook=pan;panAcross=orbit;onOrbitEnd=onOrbitComplete;panTime=0;lookOffset=0;yaw=0;drag=null;
     canvas.tabIndex=interactive?0:-1;
     canvas.setAttribute("aria-label",interactive?"Exploration scene. Use the arrow keys to look around. Tab to a part and press Enter to try it.":"Willow Valley scene");
     for(const id of ["meadow","workshop"])stations[id].root.visible=to==="hub"||id===to;
+    if(interactive&&stations[to]){
+      visitor.set(to,"waiting");visitor.dock(cable.docks[to],cable.yaw);visitor.tick(0,true);
+    }
     canvas.style.cursor=pan?"grab":"";canvas.classList.toggle("look",pan);
     valley.lightAt(stations[to]?.site||null);setCamera(frame(to,null,0));
     stations[to]?.tick(null,0,clock);stations[to]?.object.updateWorldMatrix(true,true);enableParts();locateParts();toggleMarkers(interactive);resume();
   }
   function meet(to,phase,message="",received=null){
-    const arrive=place===to&&(phase==="message"&&allowInput||phase==="preview"&&!conversation);
-    const eye=camera.position.clone(),look=aim.clone(),fov=camera.fov;
-    show(to);conversation=true;onReceived=received;stations[to]?.setPurposeComplete(false);
-    if(to==="hub")for(const site of Object.values(stations))site.root.visible=false;
-    stations[to]?.tick(null,0,0);visitor.set(to,phase,message);visitor.pose(stations[to]);
+    show(to);conversation=true;mode=phase;onReceived=received;
+    // Rowan always sees the resting target when the shutter is open.
+    stations[to]?.setPurposeComplete(false);stations[to]?.tick(null,0,0);
+    visitor.set(to,phase,message);visitor.dock(cable.docks[to],cable.yaw);
     valley.lightAt(visitor.root.position);visitor.tick(0,reduced);
-    if(arrive&&!reduced)approach={eye,look,fov,time:0};
-    setCamera(approach||visitor.camera(camera.aspect));
+    setCamera(visitor.camera(camera.aspect,phase==="descent"||phase==="ascent"));
   }
-  function goInside(onClosed){
-    if(closingWindow)return;
-    visitor.close();if(reduced){onClosed();return;}
-    const start=visitor.camera(camera.aspect),end=frame(place,null,0);
-    const gate=visitor.root.localToWorld(v(3.35,1.80,.65));
-    closingWindow={time:0,onClosed,start,end,path:new T.CatmullRomCurve3([start.eye,gate,end.eye])};
+  function operate(done){
+    if(operation)return;
+    control=null;operation={time:0,duration:reduced?0:.80,done};
   }
-  function travel(from,to,onArrival){
-    if(place!==from||journey)show(from);
-    const fromEye=camera.position.clone(),fromAim=aim.clone(),fromFov=camera.fov;
-    interrupt();stations[from]?.tick(null,0,clock);show(to);
-    const target=frame(to,null,0),out=to==="hub",stop=out?from:to,site=stations[stop].site;
-    // Pilot 2's descent from the village panorama passes over the bridge into the meadow.
-    // The workshop branches through the village dooryard on this side of the river.
-    const waypoints=stop==="meadow"
-      ?[v(8,13,22),v(-.3,6.0,5.3),v((site.x-.6)*.56,5.5,site.z*.53)]
-      :[v(13,14,30),v(9,7.4,25),v(6.4,4.6,23)];
-    if(out)waypoints.reverse();
-    journey={elapsed:0,duration:reduced?0:4.48,path:new T.CatmullRomCurve3([fromEye,...waypoints,target.eye]),
-      oldAim:fromAim,oldFov:fromFov,target,onArrival};
-    valley.lightAt(null);setCamera({eye:fromEye,look:fromAim,fov:fromFov});
+  function climb(to,direction,done){
+    meet(to,direction);
+    journey={kind:"ladder",time:0,duration:reduced?0:4.30,done};
+  }
+  function travel(from,to,done){
+    meet(from,"ride");
+    for(const station of Object.values(stations)){station.root.visible=true;station.setPurposeComplete(false);station.tick(null,0,0);}
+    const distance=cable.docks[from].distanceTo(cable.docks[to]);
+    journey={kind:"cable",from,to,time:0,duration:reduced?0:Math.max(4.6,distance/4.5),done};
   }
   function pause(){active=false;lastFrame=null;cancelAnimationFrame(raf);raf=0;toggleMarkers(false);}
   function resume(){active=true;lastFrame=null;if(!raf&&!document.hidden)raf=requestAnimationFrame(draw);}
@@ -180,39 +196,40 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
       renderer.setPixelRatio(Math.max(.7,renderer.getPixelRatio()*.78));slowFrames=0;
     }
     const s=stations[place];let received=false;
+    let afterFrame=null;
     if(journey){
-      journey.elapsed+=dt;
-      const j=journey,u=j.duration?ramp(j.elapsed,.05,j.duration):1;
-      setCamera({eye:j.path.getPoint(u),look:j.oldAim.clone().lerp(j.target.look,j.duration?ramp(j.elapsed,.10,3.80):1),
-        fov:T.MathUtils.lerp(j.oldFov,j.target.fov,u)});
-      if(u>=1){journey=null;valley.lightAt(s?.site||null);j.onArrival();}
+      const j=journey;j.time+=dt;
+      const u=j.duration?Math.min(1,j.time/j.duration):1;
+      if(j.kind==="cable"){
+        // Quintic easing starts and ends at zero speed and acceleration.
+        const distance=u*u*u*(10+u*(-15+6*u));
+        visitor.root.position.copy(cable.point(j.from,j.to,distance));
+        valley.lightAt(visitor.root.position);visitor.tick(dt,reduced);
+        setCamera(visitor.camera(camera.aspect));
+      }else{
+        visitor.tick(dt,reduced,0,u);setCamera(visitor.camera(camera.aspect,true));
+      }
+      if(u===1){journey=null;afterFrame=j.done;}
     }else if(conversation){
-      // Rowan's target stays in the same neutral pose on both sides of the visit.
-      received=visitor.tick(dt,reduced);
-      const view=visitor.camera(camera.aspect);
-      if(approach){
-        approach.time+=dt;const u=ramp(approach.time,0,.84);
-        view.eye.lerp(approach.eye,1-u);view.look.lerp(approach.look,1-u);view.fov=T.MathUtils.lerp(approach.fov,view.fov,u);
-        if(u>=1)approach=null;
+      let progress=0;
+      if(operation){
+        operation.time+=dt;progress=operation.duration?ramp(operation.time,0,operation.duration):1;
+        if(progress===1){afterFrame=operation.done;operation=null;}
       }
-      if(closingWindow){
-        const walk=closingWindow;walk.time+=dt;
-        const u=ramp(walk.time,.22,1.58);
-        view.eye.copy(walk.path.getPoint(u));view.look.lerp(walk.end.look,u);view.fov=T.MathUtils.lerp(view.fov,walk.end.fov,u);
-        // Pass the right-hand post before switching to the participant's field view.
-        if(u>.5)visitor.root.visible=false;
-        if(u>=1){closingWindow=null;walk.onClosed();}
-      }
-      setCamera(view);
+      // A reviewer may hold a completed ride or climb before choosing Continue.
+      const exterior=mode==="ascent"||mode==="descent";
+      received=visitor.tick(dt,reduced,progress,exterior?1:0);
+      setCamera(visitor.camera(camera.aspect,exterior));
     }else if(s){
       if(action)action.elapsed=Math.min(duration,action.elapsed+dt);
       const id=action?.id,u=(action?.elapsed||0)/duration;
-      s.tick(id,u,clock);setCamera(frame(place,id,u));if(allowInput&&(action||positionDirty)){s.object.updateWorldMatrix(true,true);locateParts();}
+      s.tick(id,u,clock);const view=frame(place,id,u);if(allowInput)clearFieldView(view);setCamera(view);if(allowInput&&(action||positionDirty)){s.object.updateWorldMatrix(true,true);locateParts();}
     }else{
       panTime+=dt;setCamera(frame("hub",null,0));
       if(onOrbitEnd&&panTime>=2.35){const done=onOrbitEnd;onOrbitEnd=null;done();}
     }
     valley.wheel.rotation.z=.31+clock*.39;renderer.render(valley.scene,camera);
+    if(afterFrame)afterFrame();
     if(received&&onReceived){const done=onReceived;onReceived=null;done();}
     if(action){
       // Timestamp the first rendered identifiable consequence, independently of initiation.
@@ -230,5 +247,5 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   }
   stations.meadow.tick(null,0,0);stations.workshop.tick(null,0,0);setCamera(frame("hub",null,0));
   resume();
-  return {show,meet,goInside,travel,interrupt,pause,resume,preview(id){startAction(id,true);}};
+  return {show,meet,operate,climb,travel,arm(fn){control=fn;},interrupt,pause,resume,preview(id){startAction(id,true);}};
 }
