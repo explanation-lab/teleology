@@ -1,6 +1,6 @@
 # Willow Valley · Experiment 2, Pilot 2
 
-A two-visit adult discovery study. Rowan, a visitor in the 3D valley, sees each resting target through a glass viewing window. The participant steps inside, explores, returns to the window and hands Rowan one note about what matters most for understanding that target.
+An adult discovery study in a 3D valley. The participant and Rowan ride a cable gondola to two sites. Rowan sees the resting target through the cabin window. The participant closes and locks the window, carries the key down the rope ladder, explores alone, then climbs back to reopen the window and hand Rowan one note.
 
 ## Open the study
 
@@ -14,9 +14,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Procedure
 
-1. Meet Rowan at the trailhead, then visit Willow Meadow and Village Workshop in randomized order.
-2. See the resting target from Rowan’s side of the glass. The shutter closes when the participant steps inside. At the site, click or tap any part to try it, including while a different action is still playing. Drag sideways to look around. With a keyboard, use the arrow keys on the focused scene or Tab to a part and press Enter or Space. Participants can return to Rowan with any number of discoveries.
-3. At the window, Rowan sees the same resting target and asks what matters most for understanding it. The participant writes a note and hands it to Rowan. The handoff is animated and the note contains the participant’s own words. Both messages precede any mention of purpose or presentation of candidate answers.
+1. Board the gondola with Rowan and ride to Willow Meadow and Village Workshop in randomized order. The camera stays in the same cabin seat throughout each ride. The gondola goes directly between the two sites.
+2. At each stop, shut the opaque window cover, lock it and take the key. Use the rope ladder to reach the ground. These controls work through either the 3D hardware or the labeled buttons. A key indicator shows when the participant has it.
+3. Explore by clicking or tapping the target. Switch parts at any time and drag sideways to look around. Keyboard users can rotate with the arrow keys on the focused scene and Tab to a part to activate it with Enter or Space. Participants can leave after any number of discoveries, including zero. Climb back up, unlock the window and open it to give Rowan the original resting view. Write and hand over one note about what matters most for understanding the target. Both notes precede the purpose questions.
 4. Choose one best purpose per target from seven picture cards, in visit order. Card positions are independently shuffled and saved per target.
 
 The [reviewer guide](guide.html) describes the 14 actions. The reviewer has direct links to all screens, including each action, both viewing windows, both message prompts, the note handoffs and both follow-ups. For example, use [Zorp’s inside](review.html?step=meadow.action.inside), [the reed device’s effect](review.html?step=workshop.action.purpose), or [Zorp’s message](review.html?step=meadow.message). The participant entry point has no reviewer controls. The two sites, 3D models, action animations and candidate wording come from Experiment 2 Pilot 1.
@@ -27,7 +27,7 @@ At the end of the participant route, **Save responses** exports the session JSON
 
 - **messages** stores the verbatim message, item, visit, prompt, recipient, fixed viewing condition, and foreground response time in milliseconds. Each row also contains the ordered actions initiated and outcomes presented before the message, all available features, a flag for presentation of both the internal and functional outcomes, and exploration time.
 - **choices** stores the later best-purpose response, feature, label, item, visit, complete card order, one-based position and response time. Card position is counted in reading order when a tablet wraps the cards.
-- **events** distinguishes action initiation, first identifiable consequence rendered, completion and interruption. Action IDs link events across attempts. Logs also identify view rotations, touches with no effect, tab visibility changes during exploration, and visit entry and exit. An interruption records its cause, including the newly selected feature when someone switches parts. Window visits, handoffs and receipts have separate events. Presentation is an opportunity to observe the rendered consequence, not a measure of attention.
+- **events** distinguishes action initiation, first identifiable consequence rendered, completion and interruption. Action IDs link events across attempts. Logs also identify view rotations, touches with no effect, tab visibility changes during exploration, and visit entry and exit. An interruption records its cause, including the newly selected feature when someone switches parts. The window and key operations record input source and response time. Ladder departures and arrivals, note handoffs and receipts have separate events. Presentation is an opportunity to observe the rendered consequence, not a measure of attention.
 - **active_ms** accumulates foreground screen time across ordinary refreshes, excluding time the page is hidden. Browsers that block tab storage still allow the final download during an uninterrupted session.
 
 The primary measure is what participants spontaneously choose to communicate. Code the verbatim text independently of the later purpose choice. Compare messages with the record of which outcomes were available and which were presented.

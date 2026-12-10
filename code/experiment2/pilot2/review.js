@@ -2,8 +2,10 @@
 window.ValleyReview={
   open(steps,render){
     const $=id=>document.getElementById(id),site=$("review-animal"),screen=$("review-screen"),tools=$("review-tools");
-    const names={welcome:"Meet Rowan at the trailhead",
-      travel:"Journey to site", preview:"At the viewing window", explore:"Explore freely", return:"Journey back",
+    const names={welcome:"Meet Rowan in the gondola",
+      travel:"Cable ride to site", preview:"Shut the window", lock:"Lock the window", take_key:"Take the key",
+      ladder:"At the ladder hatch",descent:"Climb down",explore:"Explore freely",ascent:"Climb back up",
+      unlock:"Unlock the window",open_window:"Reopen the window",return:"Return cable ride",
       action:"Play", message:"Write to Rowan", receipt:"Rowan receives the note", best_choice:"Best purpose · follow-up", end:"Thank you"};
     const list=steps.map(s=>({...s,id:[s.place,s.phase,s.feature].filter(Boolean).join("."),group:s.group||s.place,
       label:names[s.phase]+(s.feature?" · "+Places[s.place].parts[s.feature][1].toLowerCase():"")}));

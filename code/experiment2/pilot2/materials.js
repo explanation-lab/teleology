@@ -30,10 +30,19 @@ const Places = {
 
 const VisitWords = {
   welcome: "Welcome to Willow Valley",
-  assignment: "I’m Rowan. We’ll visit an animal and an object. I’ll stay at the window while you go inside and explore. Come back and tell me the most important thing I should know about each one.",
+  assignment: "I’m Rowan. We’ll visit an animal and an object. We’ll ride together in this gondola. I’ll wait here while you climb down and explore. Come back and tell me the most important thing I should know about each one.",
   message: "What’s the most important thing I should know to understand what this is?",
-  preview: item => "I can see the "+(item===Places.meadow?"animal":"object")+" through the glass. I can’t reach it from here. Will you go inside and take a closer look?",
+  preview: item => "I can see the "+(item===Places.meadow?"animal":"object")+" through the glass. Shut the window before you climb down, so I won’t see what happens while you explore.",
   best: item => "If someone asked you what "+item.plural+" are for, which answer do you think is the best one?"
+};
+
+const LiftControls = {
+  preview: {label:"Shut the window",event:"window_shut"},
+  lock: {line:"Turn the key to lock the window.",label:"Lock the window",event:"window_locked"},
+  take_key: {line:"Take the brass key with you. You’ll need it when you come back.",label:"Take the key",event:"key_taken"},
+  ladder: {line:"The rope ladder is under the hatch. I’ll wait here.",label:"Climb down the rope ladder",event:"descent_started"},
+  unlock: {line:"Welcome back! Use your key to unlock the window.",label:"Unlock the window",event:"window_unlocked"},
+  open_window: {line:"Open the window so I can see again.",label:"Open the window",event:"window_opened"}
 };
 
 

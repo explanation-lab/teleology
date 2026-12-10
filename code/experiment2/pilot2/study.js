@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-window-message-v2",key="willow.experiment2.pilot2.v2";
+  const version="willow-gondola-message-v3",key="willow.experiment2.pilot2.v3";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -24,9 +24,10 @@
   }
   const steps=[{phase:"welcome",group:"start"}];
   for(const place of run.order){
-    steps.push({phase:"travel",place},{phase:"preview",place},{phase:"explore",place});
+    for(const phase of ["travel","preview","lock","take_key","ladder","descent","explore"])steps.push({phase,place});
     if(review)for(const feature of features(place))steps.push({phase:"action",place,feature});
-    steps.push({phase:"message",place},{phase:"receipt",place},{phase:"return",place});
+    for(const phase of ["ascent","unlock","open_window","message","receipt"])steps.push({phase,place});
+    if(review||place===run.order[1])steps.push({phase:"return",place});
   }
   for(const place of run.order)steps.push({phase:"best_choice",place});
   steps.push({phase:"end",group:"end"});
@@ -126,6 +127,28 @@
     const name=el("p","Rowan","speaker"),h=el("h1",line);text.append(name,h);dialogue.append(text);
     if(label)dialogue.append(button(label,fn));surface.append(dialogue);focus(h);return dialogue;
   }
+  function carriedKey(){
+    const badge=el("div","Window key","carried-key");
+    badge.prepend(el("i"));root.querySelector(".screen").append(badge);
+  }
+  function cabinControl(s,token,advance){
+    const step=LiftControls[s.phase];
+    stage.meet(s.place,s.phase);
+    if(s.phase==="preview")log("visitor_window",{place:s.place,visit:visit(s.place),pose:"rest"});
+    startClock();
+    const bar=talk(step.line||VisitWords.preview(Places[s.place]),step.label,()=>act("button"));
+    const b=bar.querySelector("button");
+    function act(input){
+      if(token!==epoch||b.disabled)return;
+      b.disabled=true;const rt=elapsed();
+      const done=()=>{
+        if(token!==epoch)return;
+        log(step.event,{place:s.place,visit:visit(s.place),input,rt_ms:rt});advance();
+      };
+      if(s.phase==="ladder")done();else stage.operate(done);
+    }
+    stage.arm(act);if(["ladder","unlock"].includes(s.phase))carriedKey();
+  }
   function writeMessage(s,token){
     const place=s.place,bar=talk(VisitWords.message),paper=el("form",null,"writing-paper");
     const label=el("label","To Rowan"),input=el("textarea"),send=button("Hand Rowan your note");
@@ -136,7 +159,7 @@
     paper.onsubmit=e=>{
       e.preventDefault();if(token!==epoch||!input.value.trim())return;
       const row={place,visit:visit(place),prompt:VisitWords.message,text:input.value,recipient:"Rowan",
-        visitor_view:"fixed_window_at_rest",rt_ms:elapsed(),...exposure(place)};
+        visitor_view:"gondola_window_at_rest",rt_ms:elapsed(),...exposure(place)};
       run.messages=run.messages.filter(m=>m.place!==place);run.messages.push(row);delete run.drafts[place];
       log("message_handed_over",{place,visit:visit(place)});move();
     };
@@ -179,43 +202,49 @@
     const advance=()=>{if(epoch===token)move();};
     if(s.phase==="welcome"){
       stage.meet("hub","welcome");
-      talk(VisitWords.assignment,"Walk with Rowan",()=>{
+      talk(VisitWords.assignment,"Ride with Rowan",()=>{
         if(!review){enterFull();log("journey_started",{visit_order:[...run.order]});}advance();
       });
-    }else if(["preview","message","receipt"].includes(s.phase)){
+    }else if(LiftControls[s.phase]){
+      cabinControl(s,token,advance);
+    }else if(s.phase==="message"||s.phase==="receipt"){
       const note=run.messages.find(m=>m.place===s.place);
       const acknowledge=()=>{
         if(token!==epoch)return;
         if(!run.events.some(e=>e.type==="note_received"&&e.place===s.place))log("note_received",{place:s.place,visit:visit(s.place)});
-        talk("Thanks for bringing that back. I’ve got your note.",visit(s.place)===1?"Follow the trail":"Finish the walk",advance);
+        const first=visit(s.place)===1;
+        talk("Thanks for bringing that back. I’ve got your note.",first?"Ride to the next stop":"Ride back with Rowan",
+          first?()=>move(steps.findIndex(step=>step.phase==="travel"&&step.place===run.order[1])):advance);
       };
       stage.meet(s.place,s.phase,note?.text||"",s.phase==="receipt"?acknowledge:null);
-      if(s.phase==="preview"){
-        log("visitor_window",{place:s.place,visit:visit(s.place),pose:"rest"});
-        const bar=talk(VisitWords.preview(Places[s.place]),"Step inside",()=>{
-          bar.querySelector("button").disabled=true;stage.goInside(advance);
-        });
-      }else if(s.phase==="message")writeMessage(s,token);
-      else screen("conversation");
-    }else if(s.phase==="travel"||s.phase==="return"){
-      const arriving=s.phase==="travel",from=arriving?"hub":s.place,to=arriving?s.place:"hub";
-      const manual=review&&!follow;
-      const {b}=footer(arriving?"On the way to "+Places[s.place].place:"Back to Willow Valley","",manual?"Continue":null,advance);
-      if(b)b.hidden=true;
-      stage.travel(from,to,()=>{if(token!==epoch)return;if(b)b.hidden=false;else advance();});
+      if(s.phase==="message")writeMessage(s,token);else screen("conversation");
+    }else if(s.phase==="travel"||s.phase==="return"||s.phase==="descent"||s.phase==="ascent"){
+      const outward=s.phase==="travel",ladder=s.phase==="descent"||s.phase==="ascent";
+      const from=outward?(run.order[visit(s.place)-2]||"hub"):s.place,to=outward?s.place:"hub";
+      const title=ladder?(s.phase==="descent"?"You climb down the rope ladder":"You climb back up to Rowan"):
+        (outward?"Riding to "+Places[s.place].place:"Riding back to the valley station");
+      const manual=review&&!follow,{b}=footer(title,"",manual?"Continue":null,advance);
+      if(b)b.hidden=true;if(ladder)carriedKey();
+      const arrived=()=>{
+        if(token!==epoch)return;
+        if(ladder)log(s.phase==="descent"?"reached_ground":"returned_to_cabin",{place:s.place,visit:visit(s.place)});
+        if(b)b.hidden=false;else advance();
+      };
+      if(ladder)stage.climb(s.place,s.phase,arrived);else stage.travel(from,to,arrived);
     }else if(s.phase==="explore"){
       stage.show(s.place,{interactive:true});startClock();
       if(!review&&!run.events.some(e=>e.type==="visit_enter"&&e.place===s.place))
         log("visit_enter",{place:s.place,visit:visit(s.place),available_features:features(s.place)});
-      footer(Places[s.place].place,"Click or tap a part to try it. Try another whenever you like. Drag sideways to look around.","Back to Rowan",()=>{
+      footer(Places[s.place].place,"Click or tap a part to try it. Try another whenever you like. Drag sideways to look around.","Climb back up to Rowan",()=>{
         if(token!==epoch)return;
         stage.interrupt();log("visit_exit",{place:s.place,visit:visit(s.place),active_ms:elapsed()});
-        move(steps.findIndex(step=>step.phase==="message"&&step.place===s.place));
+        move(steps.findIndex(step=>step.phase==="ascent"&&step.place===s.place));
       });
+      carriedKey();
     }else if(s.phase==="action"){
-      stage.show(s.place,{interactive:true});footer(Places[s.place].place,Places[s.place].parts[s.feature][1]);stage.preview(s.feature);
+      stage.show(s.place,{interactive:true});footer(Places[s.place].place,Places[s.place].parts[s.feature][1]);stage.preview(s.feature);carriedKey();
     }else{
-      stage.show("hub",{pan:true});
+      stage.meet("hub","end");
       if(!review&&!run.events.some(e=>e.type==="complete"))log("complete");
       panel(null,"Thank you for visiting Willow Valley!",review?"This is the end of the participant visit.":"Your visit is complete. You can save a copy of your responses.",review?null:"Save responses",download);
     }
