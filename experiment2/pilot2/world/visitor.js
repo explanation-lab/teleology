@@ -49,19 +49,31 @@ function makeVisitor(valley) {
   }
   oval(face,skin,0,-.025,.258,.056,.059,.048);
   tube(face,0x7f4536,[v(-.081,-.108,.228),v(-.012,-.126,.247),v(.071,-.105,.228)],.012,10);
+  const mouth=oval(face,0x814636,-.003,-.118,.239,.062,.030,.011);
   oval(face,hat,0,.24,-.015,.315,.17,.283);
   oval(face,0xcb8a37,0,.21,.032,.323,.058,.298);
   oval(face,hat,0,.21,.173,.342,.037,.29);
+  // Extend one finger along the line from Rowan’s hand to the actual resting target.
+  const finger=beam(root,skin,v(),v(0,1,0),.034),fingertip=oval(root,skin,0,0,0,.034,.034,.034);
   const arms=[-1,1].map(side=>{
     const sleeve=beam(root,jacket,v(),v(0,1,0),.134),cuff=beam(root,0x325d60,v(),v(0,1,0),.119);
     const fore=beam(root,skin,v(),v(0,1,0),.075),palm=oval(root,skin,0,0,0,.10,.119,.077);
     const thumb=oval(root,skin,0,0,0,.044,.066,.044);
-    return (goal,bend)=>{
+    const fingers=side<0?[-1.5,-.5,.5,1.5].map(()=>oval(root,skin,0,0,0,.025,.07,.024)):[];
+    return (goal,bend,wave=0,point=0)=>{
       const shoulder=root.worldToLocal(torso.localToWorld(v(side*.272,.50,0)));
       const elbow=shoulder.clone().lerp(goal,.55).add(bend);
       const wrist=elbow.clone().lerp(goal,.43);
       setBeam(sleeve,shoulder,elbow,.13);setBeam(cuff,elbow,wrist,.105);setBeam(fore,wrist,goal,.075);
-      palm.position.copy(goal);thumb.position.copy(goal).add(v(-side*.074,.018,.038));
+      palm.position.copy(goal);palm.scale.y=.119-point*.036;
+      thumb.position.copy(goal).add(v(-side*(.074+wave*.021),.018+wave*.035,.038));
+      for(const [i,digit] of fingers.entries()){
+        digit.visible=wave>.06;
+        if(!digit.visible)continue;
+        const spread=i-1.5;
+        digit.position.copy(goal).add(v(spread*.047,.07+wave*(.063-.009*Math.abs(spread)),.003));
+        digit.rotation.z=-spread*.12;digit.scale.y=wave*(.083-.012*Math.abs(spread));
+      }
     };
   });
   const paper=group(root),paperInk=sheet(640,416);
@@ -85,9 +97,14 @@ function makeVisitor(valley) {
     }
     paperInk.tex.needsUpdate=true;
   }
-  let mode="welcome",site="hub",age=0;
+  let mode="welcome",site="hub",age=0,speaking=false,gesture=0;
+  const target=v(),gaze=v();
+  function pointAt(worldPoint){
+    root.worldToLocal(target.copy(worldPoint));
+    gaze.copy(target).sub(v(-1.31,2.02,.59)).normalize();
+  }
   function set(place,phase,message=""){
-    mode=phase;site=place;age=0;root.visible=true;setSign(place);writePaper(message);
+    mode=phase;site=place;age=0;speaking=false;gesture=0;root.visible=true;setSign(place);writePaper(message);
     paper.visible=phase==="receipt";
   }
   function dock(position,yaw){
@@ -96,14 +113,19 @@ function makeVisitor(valley) {
     lift.setLength(root.position.y-valley.elevation(hatch.x,hatch.z)-.045);
   }
   function camera(aspect,outside=false){
-    if(outside||mode==="welcome"){
-      const look=root.localToWorld(v(.3,mode==="welcome"?1.20:.78,1.4));
-      const offset=v(mode==="welcome"?5.6:7.8,mode==="welcome"?2.4:.15,mode==="welcome"?11.7:6.1).applyAxisAngle(v(0,1,0),root.rotation.y).multiplyScalar(Math.max(1,1.38/aspect));
+    if(mode==="welcome"){
+      const look=root.localToWorld(v(aspect<1?.32:1.25,1.45,.76));
+      const offset=v(2.1,1.04,7.15).applyAxisAngle(v(0,1,0),root.rotation.y);
+      return {eye:look.clone().add(offset),look,fov:46};
+    }
+    if(outside){
+      const look=root.localToWorld(v(.3,.78,1.4));
+      const offset=v(7.8,.15,6.1).applyAxisAngle(v(0,1,0),root.rotation.y).multiplyScalar(Math.max(1,1.38/aspect));
       return {eye:look.clone().add(offset),look,fov:46};
     }
     // Keep the eye and the horizon fixed within the cabin, even as it docks.
     const eye=root.localToWorld(v(.10,2.55,3.58));
-    const look=root.localToWorld(mode==="ladder"?v(.91,.80,.33):v(0,1.45,0));
+    const look=root.localToWorld(mode==="ladder"?v(.91,.80,.33):v(0,mode==="preview"?1.31:1.45,0));
     const fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(27))*Math.max(1,1.52/aspect)));
     return {eye,look,fov};
   }
@@ -112,15 +134,28 @@ function makeVisitor(valley) {
     const boarding=mode==="welcome"?1:mode==="ride"&&site==="hub"&&!reduced?1-ramp(age,0,.60):0;
     lift.update(mode,operation,climb,boarding);
     const give=reduced?1:ramp(age,0,1.38);
-    const point=mode==="preview"?1-ramp(age,2.0,3.45):0,read=mode==="receipt"?give:0;
-    const wave=mode==="welcome"&&!reduced?1-ramp(age,1.35,2.35):0;
-    body.rotation.y=mode==="welcome"?.49:.13+point*1.10;torso.rotation.z=.016*Math.sin(age*1.8);
-    face.rotation.set(read*.45,point*.74-.07,read*.06);
+    const desired=speaking?1:0;
+    gesture=reduced?desired:T.MathUtils.damp(gesture,desired,5,dt);
+    const point=mode==="preview"?gesture:0,read=mode==="receipt"?give:0;
+    // Hold the greeting through the first sentences, then let the hand rest.
+    const wave=mode==="welcome"?gesture*(reduced?1:1-ramp(age,4.2,5.4)):0;
+    body.rotation.y=mode==="welcome"?.50:.13+point*1.27;
+    torso.rotation.z=reduced?0:.016*Math.sin(age*1.8);
+    const headYaw=T.MathUtils.clamp(Math.atan2(gaze.x,gaze.z)-1.40,-1.15,1.15);
+    face.rotation.order="YXZ";
+    face.rotation.set(read*.45+point*Math.asin(-gaze.y),-.07+point*(headYaw+.07),read*.06);
+    mouth.scale.y=.006+(speaking&&!reduced?.024*Math.sin(age*8.5)**2:0);
     const blink=1-.91*Math.exp(-Math.pow(((age+1.3)%4.7-.11)/.056,2));eyes.forEach(e=>e.scale.y=blink);
     root.updateWorldMatrix(true,true);
-    const left=v(-1.65,.99,.79).lerp(v(-1.82,2.07,.92),wave);
-    if(wave){left.x+=wave*.105*Math.sin(8*age);left.z-=.42*wave;}
-    const right=v(-1.0,1.17,.87).lerp(v(-.74,1.65,.06),point);
+    const left=v(-1.65,.99,.79).lerp(v(-1.88,2.28,.86),wave);
+    if(wave&&!reduced){left.x+=wave*.16*Math.sin(6.8*age);left.y+=wave*.05*Math.cos(6.8*age);}
+    const right=v(-1.0,1.17,.87).lerp(v(-.54,1.49,.10),point);
+    finger.visible=fingertip.visible=point>.08;
+    if(finger.visible){
+      const knuckle=right.clone().add(v(.078,.042,0));
+      const tip=knuckle.clone().addScaledVector(target.clone().sub(knuckle).normalize(),.29*point);
+      setBeam(finger,knuckle,tip,.034);fingertip.position.copy(tip);
+    }
     if(mode==="message")right.lerp(v(-.87,1.26,1.07),.87);
     paper.position.lerpVectors(v(.44,.83,2.15),v(-1.25,1.48,1.03),give);
     if(mode==="receipt"){
@@ -129,8 +164,8 @@ function makeVisitor(valley) {
       left.lerp(paper.position.clone().add(v(-.275,-.12,.011)),give);
       right.lerp(paper.position.clone().add(v(.275,-.12,.011)),give);
     }
-    arms[0](left,v(-.12,-.11,.055));arms[1](right,v(.13,-.10,.115));
+    arms[0](left,v(-.12-.13*wave,-.11,.055),wave);arms[1](right,v(.13,-.10,.115),0,point);
     return mode==="receipt"&&give>=1;
   }
-  return {root,set,dock,camera,tick,targets:lift.targets};
+  return {root,set,dock,camera,tick,pointAt,speaking(value){speaking=value;},targets:lift.targets};
 }

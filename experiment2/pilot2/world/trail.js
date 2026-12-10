@@ -31,7 +31,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     }
     const s=stations[destination],f=s.framing(id,u),look=s.site.clone().add(f.look);
     const fov=33,half=Math.max(f.height,f.width/camera.aspect)/2;
-    // Compose short viewports above the instructions and the Finish exploring button.
+    // Keep the resting target above the exploration instructions on short viewports.
     if(height<650&&width<=640)look.y-=half*.26;
     else if(height<=490)look.y-=half*.17;
     const distance=half/Math.tan(T.MathUtils.degToRad(fov/2));
@@ -165,6 +165,10 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     // Rowan always sees the resting target when the shutter is open.
     stations[to]?.setPurposeComplete(false);stations[to]?.tick(null,0,0);
     visitor.set(to,phase,message);visitor.dock(cable.docks[to],cable.yaw);
+    if(phase==="preview"){
+      const station=stations[to];
+      visitor.pointAt(station.site.clone().add(station.framing(null,0).look));
+    }
     valley.lightAt(visitor.root.position);visitor.tick(0,reduced);
     setCamera(visitor.camera(camera.aspect,phase==="descent"||phase==="ascent"));
   }
@@ -247,5 +251,5 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   }
   stations.meadow.tick(null,0,0);stations.workshop.tick(null,0,0);setCamera(frame("hub",null,0));
   resume();
-  return {show,meet,operate,climb,travel,arm(fn){control=fn;},interrupt,pause,resume,preview(id){startAction(id,true);}};
+  return {show,meet,speaking:visitor.speaking,operate,climb,travel,arm(fn){control=fn;},interrupt,pause,resume,preview(id){startAction(id,true);}};
 }

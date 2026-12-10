@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-gondola-message-v3",key="willow.experiment2.pilot2.v3";
+  const version="willow-gondola-dialogue-v4",key="willow.experiment2.pilot2.v4";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -105,6 +105,7 @@
     failure(){showFailure();}
   };
   function showFailure(){
+    stopSpeech?.();
     panel(null,"Willow Valley couldn’t open","This visit needs a browser with 3D graphics enabled.","Try again",()=>location.reload());
   }
   function getStage(){
@@ -127,6 +128,72 @@
     const name=el("p","Rowan","speaker"),h=el("h1",line);text.append(name,h);dialogue.append(text);
     if(label)dialogue.append(button(label,fn));surface.append(dialogue);focus(h);return dialogue;
   }
+  let stopSpeech=null;
+  function guidedTalk(sentences,label,act,onReady){
+    const surface=screen("guided-conversation"),stack=el("div",null,"bubble-stack");
+    const bubble=el("div",null,"rowan-bubble"),name=el("h1","Rowan","bubble-name");
+    const passage=el("div",null,"bubble-words"),live=el("div",null,"spoken-transcript");
+    passage.setAttribute("aria-hidden","true");
+    live.setAttribute("role","log");live.setAttribute("aria-label","Rowan’s words");
+    live.setAttribute("aria-live","polite");live.setAttribute("aria-relevant","additions");
+    const words=[];
+    for(const sentence of sentences){
+      const line=el("p");
+      for(const word of sentence.split(" ")){
+        const span=el("span",word,"unspoken");
+        line.append(span," ");words.push(span);
+      }
+      passage.append(line);
+    }
+    const action=el("div",null,"bubble-action"),b=button(label,()=>act("button"));
+    b.hidden=true;b.disabled=true;action.append(b);bubble.append(name,passage,live);
+    stack.append(bubble,action);surface.append(stack);focus(name);
+    let cursor=0,timer=null,deadline=0,remaining=0;
+    function schedule(delay){
+      remaining=delay;
+      if(!document.hidden){
+        deadline=performance.now()+delay;
+        timer=setTimeout(()=>{timer=null;reveal();},delay);
+      }
+    }
+    function fitBubble(){
+      if(cursor){
+        const last=words[cursor-1];
+        bubble.style.setProperty("--spoken-depth",(last.offsetTop+last.offsetHeight)+"px");
+      }
+    }
+    function reveal(){
+      if(!surface.isConnected)return;
+      if(document.hidden){remaining=0;return;}
+      if(cursor===words.length){
+        b.hidden=false;b.disabled=false;stage.speaking(false);
+        log("briefing_complete",{phase:current.phase,place:current.place||"hub",active_ms:elapsed()});
+        onReady?.();
+        return;
+      }
+      // Measure the actual wrapped line, including on a resized tablet.
+      const top=words[cursor].offsetTop,spoken=[];
+      while(cursor<words.length&&words[cursor].offsetTop===top){
+        const word=words[cursor++];word.classList.remove("unspoken");spoken.push(word.textContent);
+      }
+      fitBubble();live.append(el("p",spoken.join(" ")));
+      schedule(Math.max(1050,Math.min(3100,230*spoken.length+250)));
+    }
+    function visibility(){
+      if(document.hidden&&timer!==null){
+        clearTimeout(timer);timer=null;remaining=Math.max(0,deadline-performance.now());
+      }else if(!document.hidden&&b.hidden&&timer===null)schedule(remaining);
+    }
+    const size=new ResizeObserver(fitBubble);size.observe(passage);
+    document.addEventListener("visibilitychange",visibility);
+    stopSpeech=()=>{
+      clearTimeout(timer);size.disconnect();document.removeEventListener("visibilitychange",visibility);
+      stage.speaking(false);stopSpeech=null;
+    };
+    stage.speaking(true);
+    if(document.hidden)schedule(0);else reveal();
+    return b;
+  }
   function carriedKey(){
     const badge=el("div","Window key","carried-key");
     badge.prepend(el("i"));root.querySelector(".screen").append(badge);
@@ -136,18 +203,25 @@
     stage.meet(s.place,s.phase);
     if(s.phase==="preview")log("visitor_window",{place:s.place,visit:visit(s.place),pose:"rest"});
     startClock();
-    const bar=talk(step.line||VisitWords.preview(Places[s.place]),step.label,()=>act("button"));
-    const b=bar.querySelector("button");
+    let b,readyAt=elapsed();
+    if(s.phase==="preview"){
+      b=guidedTalk(VisitWords.preview(Places[s.place]),step.label,act,()=>{
+        readyAt=elapsed();stage.arm(act);
+      });
+    }else{
+      b=talk(step.line,step.label,()=>act("button")).querySelector("button");
+      stage.arm(act);
+    }
     function act(input){
       if(token!==epoch||b.disabled)return;
       b.disabled=true;const rt=elapsed();
       const done=()=>{
         if(token!==epoch)return;
-        log(step.event,{place:s.place,visit:visit(s.place),input,rt_ms:rt});advance();
+        log(step.event,{place:s.place,visit:visit(s.place),input,rt_ms:rt,control_rt_ms:rt-readyAt});advance();
       };
       if(s.phase==="ladder")done();else stage.operate(done);
     }
-    stage.arm(act);if(["ladder","unlock"].includes(s.phase))carriedKey();
+    if(["ladder","unlock"].includes(s.phase))carriedKey();
   }
   function writeMessage(s,token){
     const place=s.place,bar=talk(VisitWords.message),paper=el("form",null,"writing-paper");
@@ -191,7 +265,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   async function render(follow=false){
-    checkpoint();started=null;clockKey=null;
+    stopSpeech?.();checkpoint();started=null;clockKey=null;
     const token=++epoch,s=steps[run.step];current=s;stage?.interrupt();
     const still=s.phase==="best_choice";
     world.inert=still;world.style.visibility=still?"hidden":"visible";
@@ -201,8 +275,8 @@
     if(token!==epoch){if(current.phase==="best_choice")stage.pause();return;}
     const advance=()=>{if(epoch===token)move();};
     if(s.phase==="welcome"){
-      stage.meet("hub","welcome");
-      talk(VisitWords.assignment,"Ride with Rowan",()=>{
+      stage.meet("hub","welcome");startClock();
+      guidedTalk(VisitWords.assignment,"Explore",()=>{
         if(!review){enterFull();log("journey_started",{visit_order:[...run.order]});}advance();
       });
     }else if(LiftControls[s.phase]){
@@ -235,7 +309,7 @@
       stage.show(s.place,{interactive:true});startClock();
       if(!review&&!run.events.some(e=>e.type==="visit_enter"&&e.place===s.place))
         log("visit_enter",{place:s.place,visit:visit(s.place),available_features:features(s.place)});
-      footer(Places[s.place].place,"Click or tap a part to try it. Try another whenever you like. Drag sideways to look around.","Climb back up to Rowan",()=>{
+      footer("Click or tap anywhere on the "+(s.place==="meadow"?"animal":"object")+".","Drag sideways to see another side. Explore as much as you like.","Return",()=>{
         if(token!==epoch)return;
         stage.interrupt();log("visit_exit",{place:s.place,visit:visit(s.place),active_ms:elapsed()});
         move(steps.findIndex(step=>step.phase==="ascent"&&step.place===s.place));
