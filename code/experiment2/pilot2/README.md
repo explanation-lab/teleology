@@ -14,8 +14,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Procedure
 
-1. Rowan waves and introduces the visit in a speech bubble, one line at a time. Select **Explore** after his last line to ride to Willow Meadow and Village Workshop in randomized order. The camera stays in the same cabin seat throughout each ride. The gondola goes directly between the two sites.
-2. At each stop, Rowan looks out and points to the animal or object as he explains tapping, rotating and returning. Once he finishes, shut the opaque window cover, lock it and take the key. Use the rope ladder to reach the ground. These controls work through either the 3D hardware or the labeled buttons. A key indicator shows when the participant has it.
+1. Rowan waves and introduces the visit in a white speech bubble, one sentence at a time. Select **Explore** after his last sentence to ride to Willow Meadow and Village Workshop in randomized order. The camera stays in the same cabin seat throughout each ride. The gondola goes directly between the two sites.
+2. At each stop, Rowan looks out and points to the animal or object as he explains tapping, rotating and returning. Once he finishes, shut the opaque window cover, lock it and take the key. Use the rope ladder to reach the ground. These controls work through either the 3D hardware or the labeled buttons. A key indicator appears at the hatch, on the ladder and when the participant returns to unlock the window.
 3. Explore by clicking or tapping the target. Switch parts at any time and drag sideways to look around. Keyboard users can rotate with the arrow keys on the focused scene and Tab to a part to activate it with Enter or Space. Participants can leave after any number of discoveries, including zero. Select **Return** to climb back up, unlock the window and open it to give Rowan the original resting view. Write and hand over one note about what matters most for understanding the target. Both notes precede the purpose questions.
 4. Choose one best purpose per target from seven picture cards, in visit order. Card positions are independently shuffled and saved per target.
 
