@@ -4,12 +4,14 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const valley=createValleyScene(renderer),camera=valley.camera,aim=v();
-  const stations={practice:makePractice(),meadow:await makeMeadow(valley),workshop:makeWorkshop(valley)};
+  const visitor=makeVisitor(valley);visitor.root.visible=false;
+  const stations={meadow:await makeMeadow(valley),workshop:makeWorkshop(valley)};
   for(const place of completedOutcomes)stations[place].setPurposeComplete(true);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const raycaster=new T.Raycaster(),pointer=new T.Vector2(),screenPoint=v();
   const markers=new Map();
-  const stageDuration=()=>place==="practice"?2.0:6.2;
+  const duration=6.2;
+  let conversation=false,closingWindow=null,approach=null,onReceived=null;
   let place="hub",journey=null,action=null,clock=0,lastFrame=null,active=true,allowInput=true,raf=0;
   let yaw=0,slowFrames=0;
   let width=0,height=0,positionDirty=true,lookOffset=0,drag=null,canLook=false,panTime=0,panAcross=false,onOrbitEnd=null;
@@ -40,7 +42,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   function enableParts(){
     overlay.replaceChildren();markers.clear();
     if(!stations[place]||journey||!allowInput)return;
-    for(const [id,[label]] of Object.entries(place==="practice"?PracticeParts:Places[place].parts)){
+    for(const [id,[label]] of Object.entries(Places[place].parts)){
       const button=document.createElement("button");
       button.className="part-focus";button.type="button";button.setAttribute("aria-label",label);
       button.addEventListener("click",()=>startAction(id,false,"keyboard"));
@@ -66,7 +68,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     return null;
   }
   function hit(ev,forActivation=false){
-    if(!stations[place]||journey||action||!allowInput||!active)return null;
+    if(!stations[place]||journey||!allowInput||!active)return null;
     const rect=canvas.getBoundingClientRect(),center=intersect(ev.clientX,ev.clientY,rect);
     if(center||!forActivation)return center;
     // A tap just outside a narrow wing, spike or tray edge can still reach that
@@ -80,13 +82,14 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     return null;
   }
   function rotate(amount,source){
+    if(action)interrupt("turned_view");
     if(place==="hub"){lookOffset=T.MathUtils.clamp(lookOffset+amount,-1,1);return;}
     yaw=T.MathUtils.clamp(yaw+amount,-Math.PI,Math.PI);positionDirty=true;
     if(source==="keyboard")callbacks.rotate(place,yaw,source);
   }
   canvas.addEventListener("pointerdown",e=>{
-    if(e.button!==0||!e.isPrimary||(!canLook&&!allowInput)||action||journey)return;
-    drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,moved:false,id:e.pointerId};
+    if(e.button!==0||!e.isPrimary||(!canLook&&!allowInput)||journey)return;
+    drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,moved:false,id:e.pointerId,target:hit(e,true)};
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("lostpointercapture",()=>{drag=null;});
@@ -99,34 +102,54 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   });
   canvas.addEventListener("pointerup",e=>{
     if(!drag||drag.id!==e.pointerId)return;
-    const {moved,startYaw}=drag;drag=null;
+    const {moved,startYaw,target}=drag;drag=null;
     if(moved){if(stations[place]&&Math.abs(yaw-startYaw)>.015)callbacks.rotate(place,yaw,e.pointerType);return;}
-    const id=hit(e,true);
+    const id=target||hit(e,true);
     if(id)startAction(id,false,e.pointerType);
-    else if(allowInput&&stations[place]&&!action)callbacks.miss(place,e.pointerType);
+    else if(allowInput&&stations[place])callbacks.miss(place,e.pointerType);
   });
   canvas.addEventListener("keydown",e=>{
-    if(!allowInput||action||journey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
+    if(!allowInput||journey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
     e.preventDefault();rotate(e.key==="ArrowLeft"?-.26:.26,"keyboard");
   });
   function startAction(id,preview=false,source="review"){
-    if(action||journey||!active||(!allowInput&&!preview)||!stations[place])return;
-    action={id,elapsed:0,shown:false,returnFocus:document.activeElement===markers.get(id)};
-    toggleMarkers(false);canvas.style.cursor="";callbacks.start(place,id,source);
+    if(journey||!active||(!allowInput&&!preview)||!stations[place])return;
+    if(action)interrupt("selected_part",id);
+    action={id,elapsed:0,shown:false};
+    toggleMarkers(allowInput);canvas.style.cursor="";callbacks.start(place,id,source);
   }
-  function interrupt(){
-    if(action){callbacks.end(place,action.id,action.elapsed,false);action=null;}
+  function interrupt(reason="left_scene",nextFeature=null){
+    if(action){const old=action;action=null;callbacks.end(place,old.id,old.elapsed,false,reason,nextFeature);positionDirty=true;}
   }
   function show(to,{interactive=false,pan=false,orbit=false,onOrbitComplete=null}={}){
     interrupt();
-    if(reviewing)for(const station of Object.values(stations))station.setPurposeComplete?.(false);
+    conversation=false;visitor.root.visible=false;closingWindow=null;approach=null;onReceived=null;
+    for(const [id,station] of Object.entries(stations))station.setPurposeComplete(!reviewing&&completedOutcomes.has(id));
     stations[place]?.tick(null,0,clock);
     journey=null;place=to;allowInput=interactive;canLook=pan;panAcross=orbit;onOrbitEnd=onOrbitComplete;panTime=0;lookOffset=0;yaw=0;drag=null;
     canvas.tabIndex=interactive?0:-1;
+    canvas.setAttribute("aria-label",interactive?"Exploration scene. Use the arrow keys to look around. Tab to a part and press Enter to try it.":"Willow Valley scene");
     for(const id of ["meadow","workshop"])stations[id].root.visible=to==="hub"||id===to;
     canvas.style.cursor=pan?"grab":"";canvas.classList.toggle("look",pan);
     valley.lightAt(stations[to]?.site||null);setCamera(frame(to,null,0));
     stations[to]?.tick(null,0,clock);stations[to]?.object.updateWorldMatrix(true,true);enableParts();locateParts();toggleMarkers(interactive);resume();
+  }
+  function meet(to,phase,message="",received=null){
+    const arrive=place===to&&(phase==="message"&&allowInput||phase==="preview"&&!conversation);
+    const eye=camera.position.clone(),look=aim.clone(),fov=camera.fov;
+    show(to);conversation=true;onReceived=received;stations[to]?.setPurposeComplete(false);
+    if(to==="hub")for(const site of Object.values(stations))site.root.visible=false;
+    stations[to]?.tick(null,0,0);visitor.set(to,phase,message);visitor.pose(stations[to]);
+    valley.lightAt(visitor.root.position);visitor.tick(0,reduced);
+    if(arrive&&!reduced)approach={eye,look,fov,time:0};
+    setCamera(approach||visitor.camera(camera.aspect));
+  }
+  function goInside(onClosed){
+    if(closingWindow)return;
+    visitor.close();if(reduced){onClosed();return;}
+    const start=visitor.camera(camera.aspect),end=frame(place,null,0);
+    const gate=visitor.root.localToWorld(v(3.35,1.80,.65));
+    closingWindow={time:0,onClosed,start,end,path:new T.CatmullRomCurve3([start.eye,gate,end.eye])};
   }
   function travel(from,to,onArrival){
     if(place!==from||journey)show(from);
@@ -156,37 +179,56 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     if(slowFrames>=8&&renderer.getPixelRatio()>.7){
       renderer.setPixelRatio(Math.max(.7,renderer.getPixelRatio()*.78));slowFrames=0;
     }
-    const s=stations[place],duration=stageDuration();
+    const s=stations[place];let received=false;
     if(journey){
       journey.elapsed+=dt;
       const j=journey,u=j.duration?ramp(j.elapsed,.05,j.duration):1;
       setCamera({eye:j.path.getPoint(u),look:j.oldAim.clone().lerp(j.target.look,j.duration?ramp(j.elapsed,.10,3.80):1),
         fov:T.MathUtils.lerp(j.oldFov,j.target.fov,u)});
       if(u>=1){journey=null;valley.lightAt(s?.site||null);j.onArrival();}
+    }else if(conversation){
+      // Rowan's target stays in the same neutral pose on both sides of the visit.
+      received=visitor.tick(dt,reduced);
+      const view=visitor.camera(camera.aspect);
+      if(approach){
+        approach.time+=dt;const u=ramp(approach.time,0,.84);
+        view.eye.lerp(approach.eye,1-u);view.look.lerp(approach.look,1-u);view.fov=T.MathUtils.lerp(approach.fov,view.fov,u);
+        if(u>=1)approach=null;
+      }
+      if(closingWindow){
+        const walk=closingWindow;walk.time+=dt;
+        const u=ramp(walk.time,.22,1.58);
+        view.eye.copy(walk.path.getPoint(u));view.look.lerp(walk.end.look,u);view.fov=T.MathUtils.lerp(view.fov,walk.end.fov,u);
+        // Pass the right-hand post before switching to the participant's field view.
+        if(u>.5)visitor.root.visible=false;
+        if(u>=1){closingWindow=null;walk.onClosed();}
+      }
+      setCamera(view);
     }else if(s){
       if(action)action.elapsed=Math.min(duration,action.elapsed+dt);
       const id=action?.id,u=(action?.elapsed||0)/duration;
-      s.tick(id,u,clock);setCamera(frame(place,id,u));if(!action&&positionDirty)locateParts();
+      s.tick(id,u,clock);setCamera(frame(place,id,u));if(allowInput&&(action||positionDirty)){s.object.updateWorldMatrix(true,true);locateParts();}
     }else{
       panTime+=dt;setCamera(frame("hub",null,0));
       if(onOrbitEnd&&panTime>=2.35){const done=onOrbitEnd;onOrbitEnd=null;done();}
     }
-    valley.wheel.rotation.z=.31+clock*.39;renderer.render(place==="practice"?stations.practice.scene:valley.scene,camera);
+    valley.wheel.rotation.z=.31+clock*.39;renderer.render(valley.scene,camera);
+    if(received&&onReceived){const done=onReceived;onReceived=null;done();}
     if(action){
       // Timestamp the first rendered identifiable consequence, independently of initiation.
-      const threshold=place==="practice"?.4:action.id==="purpose"?(place==="meadow"?.53:.84):
+      const threshold=action.id==="purpose"?(place==="meadow"?.53:.84):
         ({behavior:place==="meadow"?.54:.29,protection:.34,band_color:.31,color:.31,size:.31,shape:.31,inside:.38})[action.id];
       if(!action.shown&&action.elapsed>=duration*threshold){
         action.shown=true;callbacks.presented(place,action.id,action.elapsed);
       }
       if(action.elapsed>=duration){
-        const {id,elapsed,returnFocus}=action;if(id==="purpose")s.setPurposeComplete(true);action=null;callbacks.end(place,id,elapsed,true);
-        toggleMarkers(allowInput);if(returnFocus&&allowInput)markers.get(id)?.focus({preventScroll:true});
+        const {id,elapsed}=action;if(id==="purpose"){s.setPurposeComplete(true);if(!reviewing)completedOutcomes.add(place);}action=null;callbacks.end(place,id,elapsed,true);
+        toggleMarkers(allowInput);
       }
     }
     if(!raf&&active&&!document.hidden)raf=requestAnimationFrame(draw);
   }
   stations.meadow.tick(null,0,0);stations.workshop.tick(null,0,0);setCamera(frame("hub",null,0));
   resume();
-  return {show,travel,interrupt,pause,resume,preview(id){startAction(id,true);}};
+  return {show,meet,goInside,travel,interrupt,pause,resume,preview(id){startAction(id,true);}};
 }
