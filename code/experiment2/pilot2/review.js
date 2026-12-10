@@ -3,7 +3,7 @@ window.ValleyReview={
   open(steps,render){
     const $=id=>document.getElementById(id),site=$("review-animal"),screen=$("review-screen"),tools=$("review-tools");
     const names={welcome:"Meet Rowan in the gondola",
-      travel:"Cable ride to site", preview:"Shut the window", lock:"Lock the window", take_key:"Take the key",
+      travel:"Cable ride to site", preview:"Rowan explains exploration", lock:"Lock the window", take_key:"Take the key",
       ladder:"At the ladder hatch",descent:"Climb down",explore:"Explore freely",ascent:"Climb back up",
       unlock:"Unlock the window",open_window:"Reopen the window",return:"Return cable ride",
       action:"Play", message:"Write to Rowan", receipt:"Rowan receives the note", best_choice:"Best purpose · follow-up", end:"Thank you"};

@@ -30,9 +30,22 @@ const Places = {
 
 const VisitWords = {
   welcome: "Welcome to Willow Valley",
-  assignment: "I’m Rowan. We’ll visit an animal and an object. We’ll ride together in this gondola. I’ll wait here while you climb down and explore. Come back and tell me the most important thing I should know about each one.",
+  assignment: [
+    "I’m Rowan.",
+    "We’ll visit an animal and an object.",
+    "We’ll ride together in this gondola.",
+    "I’ll wait here while you climb down and explore.",
+    "Come back and tell me the most important thing I should know about each one.",
+    "When you’re ready to explore, click the Explore button below."
+  ],
   message: "What’s the most important thing I should know to understand what this is?",
-  preview: item => "I can see the "+(item===Places.meadow?"animal":"object")+" through the glass. Shut the window before you climb down, so I won’t see what happens while you explore.",
+  preview: item => [
+    "See that "+(item===Places.meadow?"animal":"object")+" out the window? Explore it as much as you like.",
+    "Click or tap anywhere on it to see what happens.",
+    "Drag sideways to look at it from different sides.",
+    "When you’re done, click Return to climb back up to me.",
+    "Before you climb down, shut the window so I can’t watch you explore. Lock it and take the key with you."
+  ],
   best: item => "If someone asked you what "+item.plural+" are for, which answer do you think is the best one?"
 };
 
