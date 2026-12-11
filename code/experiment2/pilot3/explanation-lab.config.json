@@ -1,0 +1,33 @@
+{
+  "format": "explanation-lab-study-config",
+  "manifestVersion": "1.2.0",
+  "schemaVersion": "2.0.0",
+  "jsPsychVersion": "8.2.1",
+  "experimentVersion": "willow-discovery-pilot3-adult-v5",
+  "clientVersion": "1.5.1",
+  "assignmentType": "counterbalanced_within_participant",
+  "launchAssignmentParameter": "condition",
+  "launchConditions": [
+    "inside_forward",
+    "inside_reverse",
+    "behavior_forward",
+    "behavior_reverse"
+  ],
+  "internalFactors": [
+    "place",
+    "path",
+    "feature"
+  ],
+  "internalConditionCells": [
+    "meadow",
+    "workshop"
+  ],
+  "demographicsConfirmed": true,
+  "demographicFields": [
+    "age",
+    "gender",
+    "race",
+    "ethnicity"
+  ],
+  "packageFingerprint": "3aac758b6583194d1113de0bc19b30e59c8028ecf624092a146e17586dc2d22f"
+}
