@@ -1,0 +1,9 @@
+# Willow Valley · Experiment 2, Pilot 3
+
+One visit to Zorp in Willow Meadow. Open the [participant study](https://explanation-lab.github.io/teleology/experiment2/pilot3/) or the [reviewer](https://explanation-lab.github.io/teleology/experiment2/pilot3/review.html?step=meadow.explore). For local review, serve this folder over HTTP and open `index.html` or `review.html`.
+
+Rowan introduces the communication task. The participant shuts the window, climbs down, and chooses between **Look inside** and **See what it does**. Each press plays the next of two discoveries on the selected path. The inside path shows a bead moving through chambers and a folding fan. The activity path shows Zorp flying in circles and scattering pollen as flowers grow. A participant can rotate Zorp during playback, switch paths immediately, and return at any time. They reopen the window, give Rowan a free-text note, and then answer the four-picture best-purpose question.
+
+The participant study independently randomizes button positions, the starting discovery on each path, and the final card order. The two discoveries on a path alternate on subsequent presses. These orders persist across reloads. The reviewer uses fixed orders and provides a jump to each scene and individual discovery.
+
+Responses persist in this tab’s session storage and can be downloaded as JSON at the end. Each action start includes the path, discovery, button position, attempt, input type, viewing angle and elapsed exploration time. Separate events record when the identifiable outcome was rendered, when a discovery completed, and when playback was interrupted. The note includes first path, selection and presentation sequences, and whether both pollination and an internal outcome were presented. This review version saves responses locally.
