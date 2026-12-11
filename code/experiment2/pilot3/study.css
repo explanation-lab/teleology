@@ -75,7 +75,7 @@ h1,p{margin:0}h1:focus{outline:0}
 
 #app,#world,#parts{position:absolute;inset:0;width:100%;height:100%}
 #app{background:center/cover url("assets/valley.jpg")}
-#world{display:block;touch-action:manipulation}#parts{pointer-events:none}
+#world{display:block;touch-action:none}#parts{pointer-events:none}
 #experiment .screen{pointer-events:none}#experiment .purpose-screen{pointer-events:auto}
 .caption button.pill:disabled{visibility:visible;opacity:.68;cursor:default}
 .caption button.pill[hidden]{display:none}
@@ -169,8 +169,25 @@ h1,p{margin:0}h1:focus{outline:0}
   box-shadow:0 3px 16px #132d372a;text-align:center;width:max-content;max-width:68vw
 }
 .explore-hint{margin:0 0 8px;font-size:clamp(14px,1.18vw,18px);color:#243836;font-weight:700}
-.path-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.path-options .pill{margin:0;min-height:45px;padding:7px 22px;font-size:clamp(17px,1.55vw,23px)}
+.path-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1vw,12px)}
+.path-options .pill{margin:0;min-height:46px;padding:7px clamp(9px,1.5vw,22px);white-space:nowrap;font-size:clamp(16px,1.5vw,22px)}
 #experiment .path-button.playing{box-shadow:inset 0 -4px #24665d,0 2px 0 #111}
 .purpose-screen .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:850px){.exploration-dock{left:42%;max-width:70vw}.path-options .pill{padding:6px 12px}}
+
+.form-screen{position:absolute;inset:0;display:grid;align-items:safe center;justify-items:center;overflow:auto;pointer-events:auto;background:white;padding:clamp(58px,7vh,88px) 24px 22px}
+.study-form{width:min(100%,780px);margin:auto;color:#193f50}
+.study-form #consent-scroll{max-width:none!important;max-height:calc(100dvh - 166px)!important;font-weight:400;overscroll-behavior:contain}
+.form-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:24px 0 6px}
+.demographics h1{font-size:clamp(24px,3vw,36px);line-height:1.2}
+.demographics p{margin:4px 0 16px}
+.demographics-fields{display:grid;gap:14px}
+.demographics input{accent-color:#0757ac;font:inherit}
+.demographics-age label,.demographics legend{font-weight:830}
+.demographics-age input{width:5em;padding:5px 9px;margin-left:8px;border:1px solid #8ea5af;border-radius:6px}
+.demographics fieldset{border:0;padding:0;margin:0;min-width:0}
+.demographics legend{padding:0}
+.demographic-options{display:flex;gap:4px 12px;flex-wrap:wrap}
+.demographic-options label{display:inline-flex;align-items:center;gap:5px;padding:4px 3px;cursor:pointer;font-size:17px;font-weight:600}
+.demographic-options input{margin:0;width:18px;height:18px}
+.study-form :is(h1,h2):focus{outline:0}

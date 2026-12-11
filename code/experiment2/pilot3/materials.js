@@ -5,7 +5,7 @@ const PilotMaterials = { habitats: {
   A5: {name: "Echo Cave", x: 16, z: -17}
 } };
 
-const Paths = {inside:"Look inside",activity:"See what it does"};
+const Paths = {inside:"Inside",activity:"Behavior"};
 const Places = {
   meadow: {place:"Willow Meadow",name:"Zorp",subject:"Zorp",plural:"Zorps",
     discoveries:{inside:["chambers","fan"],activity:["behavior","purpose"]},
@@ -25,7 +25,7 @@ const Places = {
 const VisitWords = {
   assignment:["I’m Rowan, and I’d like you to explore an animal and an object.",
     "After each visit, tell me the most important thing I should know to understand what it is."],
-  preview:(item,visit)=>visit===1?["Down there, you can turn "+item.subject+" and choose what you’d like to explore.",
+  preview:(item,visit)=>visit===1?["Down there, you can turn "+item.subject+". There are two inside buttons and two behavior buttons. Try any of them as often as you like.",
     "Shut the window so I can’t watch while you explore."]:["Here’s our next stop. Shut the window before you explore."],
   message:"What’s the most important thing I should know to understand what this is?",
   best:item=>"If someone asked you what "+item.plural+" are for, which answer do you think is the best one?"

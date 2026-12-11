@@ -2,14 +2,14 @@
 window.ValleyReview={
   open(steps,render){
     const $=id=>document.getElementById(id),site=$("review-animal"),screen=$("review-screen"),tools=$("review-tools");
-    const names={welcome:"Meet Rowan in the gondola",
+    const names={consent:"Adult consent",demographics:"Demographic questions",welcome:"Meet Rowan in the gondola",
       travel:"Cable ride to site", preview:"Rowan explains exploration", lock:"Lock the window", take_key:"Take the key",
       ladder:"At the ladder hatch",descent:"Climb down",explore:"Explore freely",ascent:"Climb back up",
       unlock:"Unlock the window",open_window:"Reopen the window",return:"Return cable ride",
       action:"Play", message:"Write to Rowan", receipt:"Rowan receives the note", best_choice:"Best purpose · follow-up", end:"Thank you"};
     const list=steps.map(s=>({...s,id:[s.place,s.phase,s.feature].filter(Boolean).join("."),group:s.group||s.place,
       label:names[s.phase]+(s.feature?" · "+Places[s.place].parts[s.feature][1].toLowerCase():"")}));
-    site.add(new Option("Meet Rowan","start"));
+    site.add(new Option("Start of visit","start"));
     for(const [id,p] of Object.entries(Places))site.add(new Option(p.name+" · "+p.place,id));
     site.add(new Option("End of visit","end"));
     let current=0;

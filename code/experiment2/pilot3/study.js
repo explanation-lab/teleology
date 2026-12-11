@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-discovery-pilot3-v2",key="willow.experiment2.pilot3.v2";
+  const version="willow-discovery-pilot3-v3",key="willow.experiment2.pilot3.v3";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -11,9 +11,11 @@
   }
   function newRun(){
     const orderOf=items=>review?[...items]:shuffled(items);
-    return {version,button_order:orderOf(Object.keys(Paths)),
-      discovery_orders:Object.fromEntries(sites.map(place=>[place,Object.fromEntries(
-        Object.entries(Places[place].discoveries).map(([path,items])=>[path,orderOf(items)]))])),
+    const groupOrder=orderOf(Object.keys(Paths));
+    const buttonLayouts=Object.fromEntries(sites.map(place=>[place,groupOrder.flatMap(path=>
+      orderOf(Places[place].discoveries[path]).map((feature,i)=>({path,feature,label:Paths[path]+" "+(i+1)}))
+    ).map((slot,i)=>({...slot,position:i+1}))]));
+    return {version,button_layouts:buttonLayouts,
       session:crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2),
       order:orderOf(sites),card_orders:Object.fromEntries(sites.map(p=>[p,review?features(p):shuffled(features(p))])),
       step:0,events:[],messages:[],choices:[],drafts:{},active_ms:{},open_action:null};
@@ -21,12 +23,12 @@
   let run;
   if(!review){try{run=JSON.parse(sessionStorage.getItem(key));}catch{}}
   if(run?.version!==version)run=newRun();
-  function save(){if(!review){try{sessionStorage.setItem(key,JSON.stringify(run));}catch{/* Export still works without tab storage. */}}}
+  function save(){if(!review&&run.consent?.accepted){try{sessionStorage.setItem(key,JSON.stringify(run));}catch{/* Export still works without tab storage. */}}}
   function log(type,fields={}){
     if(review)return;
     run.events.push({sequence:run.events.length+1,time:new Date().toISOString(),type,...fields});save();
   }
-  const steps=[{phase:"welcome",group:"start"}];
+  const steps=[{phase:"consent",group:"start"},{phase:"welcome",group:"start"}];
   for(const place of run.order){
     for(const phase of ["travel","preview","descent","explore"])steps.push({phase,place});
     if(review)for(const feature of features(place))steps.push({phase:"action",place,feature});
@@ -34,7 +36,7 @@
     if(place===run.order.at(-1))steps.push({phase:"return",place});
   }
   for(const place of run.order)steps.push({phase:"best_choice",place});
-  steps.push({phase:"end",group:"end"});
+  steps.push({phase:"demographics",group:"end"},{phase:"end",group:"end"});
   const visit=place=>run.order.indexOf(place)+1;
   let epoch=0,current,stage,loading,goReview,started=null,clockKey=null;
   function checkpoint(){
@@ -85,19 +87,19 @@
     copy.append(h,p);bar.append(copy);const b=label?button(label,fn):null;if(b)bar.append(b);
     screen().append(bar);focus(h);return {p,b};
   }
-  const pathFor=(place,id)=>Object.keys(Paths).find(path=>Places[place].discoveries[path].includes(id));
-  function markPlaying(place,feature){
-    const hint=root.querySelector(".explore-hint");
-    if(hint&&feature)hint.textContent="Choose either button again to see more. Drag "+Places[place].subject+" to turn it.";
+  function markPlaying(feature){
     for(const b of root.querySelectorAll(".path-button")){
-      b.classList.toggle("playing",b.dataset.path===pathFor(place,feature));
+      b.classList.toggle("playing",b.dataset.feature===feature);
     }
   }
   const hooks={
-    rotate(place,angle,input){log("rotate",{place,angle_rad:+angle.toFixed(3),input});},
-    miss(place,input){log("touch_without_action",{place,input});},
+    rotate(place,angle,input,start,delta,travel){
+      log("rotate",{place,visit:visit(place),input,angle_rad:angle,start_angle_rad:start,delta_rad:delta,
+        travel_rad:travel,feature:run.open_action?.feature??null,action_id:run.open_action?.action_id??null,exploration_rt_ms:elapsed()});
+    },
+    miss(place,input){log("touch_without_action",{place,visit:visit(place),input,exploration_rt_ms:elapsed()});},
     start(place,feature,input,view){
-      markPlaying(place,feature);
+      markPlaying(feature);
       if(review){
         if(current.phase==="action"&&feature!==current.feature){
           goReview(steps.findIndex(s=>s.phase==="action"&&s.place===place&&s.feature===feature),undefined,false,true);
@@ -105,16 +107,16 @@
         return;
       }
       const attempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.feature===feature).length;
-      const path=pathFor(place,feature);
+      const {path,position,label}=run.button_layouts[place].find(slot=>slot.feature===feature);
       const pathAttempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.path===path).length;
-      run.open_action={place,feature,path,button_position:run.button_order.indexOf(path)+1,path_attempt:pathAttempt,attempt,visit:visit(place),action_id:run.events.length+1};
+      run.open_action={place,feature,path,button_position:position,button_label:label,path_attempt:pathAttempt,attempt,visit:visit(place),action_id:run.events.length+1};
       log("action_start",{...run.open_action,input,...view,exploration_rt_ms:elapsed(),part:Places[place].parts[feature][0]});
     },
     presented(place,feature,t){
       if(run.open_action)log("outcome_presented",{...run.open_action,animation_ms:Math.round(t*1000)});
     },
     end(place,feature,t,complete,reason,nextFeature){
-      markPlaying(place,null);
+      markPlaying(null);
       if(!run.open_action)return;
       const a=run.open_action;run.open_action=null;log(complete?"action_complete":"action_interrupted",{...a,animation_ms:Math.round(t*1000),...(complete?{}:{reason,next_feature:nextFeature})});
     },
@@ -135,8 +137,18 @@
     const events=run.events.filter(e=>e.place===place);
     const started=events.filter(e=>e.type==="action_start");
     const shown=events.filter(e=>e.type==="outcome_presented");
-    return {available_features:features(place),started_order:started.map(e=>e.feature),
+    const rotations=events.filter(e=>e.type==="rotate");
+    const feature_counts=run.button_layouts[place].map(slot=>{
+      const count=type=>events.filter(e=>e.feature===slot.feature&&e.type===type).length;
+      const presented=count("outcome_presented");
+      return {...slot,description:Places[place].parts[slot.feature][1],clicks:count("action_start"),
+        presented,was_presented:presented>0,completed:count("action_complete"),interrupted:count("action_interrupted")};
+    });
+    return {available_features:features(place),feature_counts,started_order:started.map(e=>e.feature),
       presented_order:shown.map(e=>e.feature),path_order:started.map(e=>e.path),first_path:started[0]?.path||null,
+      inside_clicks:started.filter(e=>e.path==="inside").length,behavior_clicks:started.filter(e=>e.path==="activity").length,
+      rotation_count:rotations.length,rotated:rotations.length>0,
+      rotation_degrees:Math.round(rotations.reduce((sum,e)=>sum+e.travel_rad,0)*180/Math.PI),
       both_presented:shown.some(e=>e.feature==="purpose")&&shown.some(e=>e.path==="inside"),
       exploration_active_ms:Math.round(run.active_ms["explore."+place]||0)};
   }
@@ -272,12 +284,37 @@
     a.href=url;a.download="willow-discovery-pilot3-"+run.session+".json";document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
+  function showForm(phase,token){
+    const consent=phase==="consent",surface=el("section",null,"form-screen"),form=el("form",null,"study-form");
+    surface.dataset.phase=phase;form.innerHTML=consent?DISCOVERY_CONSENT:DISCOVERY_DEMOGRAPHICS;
+    const actions=el("div",null,"form-actions");form.append(actions);surface.append(form);root.replaceChildren(surface);
+    focus(form.querySelector("h1,h2"));startClock();
+    if(consent){
+      actions.append(button("I agree",()=>{
+        if(token!==epoch)return;
+        run.consent={accepted:true,version:"discovery-adult-v1",rt_ms:elapsed()};move();
+      }),button("I do NOT agree",()=>{
+        if(token!==epoch)return;
+        checkpoint();started=null;clockKey=null;
+        panel(null,"Thank you","You have chosen not to participate. You may close this window.");
+      }));
+    }else{
+      const finish=button("Finish study");finish.type="submit";actions.append(finish);
+      form.onsubmit=e=>{
+        e.preventDefault();if(token!==epoch)return;
+        const data=new FormData(form);
+        run.demographics={...Object.fromEntries(DEMOGRAPHIC_FIELDS.map(field=>[field,data.get(field)||null])),rt_ms:elapsed()};
+        move();
+      };
+    }
+  }
   async function render(follow=false){
     stopSpeech?.();checkpoint();started=null;clockKey=null;
     const token=++epoch,s=steps[run.step];current=s;stage?.interrupt();
-    const still=s.phase==="best_choice";
+    const form=s.phase==="consent"||s.phase==="demographics";
+    const still=form||s.phase==="best_choice";
     world.inert=still;world.style.visibility=still?"hidden":"visible";
-    if(still){stage?.pause();choice(s,token);return;}
+    if(still){stage?.pause();if(form)showForm(s.phase,token);else choice(s,token);return;}
     if(!stage)panel(null,"Opening Willow Valley…");
     try{await getStage();}catch(error){console.error(error);if(token===epoch)showFailure();return;}
     if(token!==epoch){if(current.phase==="best_choice")stage.pause();return;}
@@ -324,23 +361,16 @@
       const buttons=el("div",null,"path-options");buttons.setAttribute("role","group");
       const place=s.place;
       buttons.setAttribute("aria-label","Explore "+Places[place].subject);
-      const counts=Object.fromEntries(run.button_order.map(path=>[path,run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.path===path).length]));
-      for(const path of run.button_order){
-        const b=button(Paths[path],event=>{
-          const order=run.discovery_orders[place][path];
-          const feature=order[counts[path]++%order.length];
+      for(const {label,path,feature} of run.button_layouts[place]){
+        const b=button(label,event=>{
           stage.play(feature,event.pointerType||(event.detail===0?"keyboard":"button"));
         });
-        b.classList.add("path-button");b.dataset.path=path;buttons.append(b);
+        b.classList.add("path-button");b.dataset.path=path;b.dataset.feature=feature;buttons.append(b);
       }
-      dock.append(el("p","Choose a button to explore. Drag "+Places[place].subject+" to turn it.","explore-hint"),buttons);
+      dock.append(el("p","Try any button, as often as you like. Drag "+Places[place].subject+" to turn it.","explore-hint"),buttons);
       leave.classList.add("return-control");surface.append(dock,leave);
       document.querySelector("#world").focus({preventScroll:true});
-      if(s.phase==="action"){
-        const path=pathFor(place,s.feature);
-        counts[path]=run.discovery_orders[place][path].indexOf(s.feature)+1;
-        stage.play(s.feature);
-      }
+      if(s.phase==="action")stage.play(s.feature);
     }else{
       stage.meet("hub","end");
       if(!review&&!run.events.some(e=>e.type==="complete"))log("complete");
