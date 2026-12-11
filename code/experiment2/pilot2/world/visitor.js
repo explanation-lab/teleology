@@ -161,7 +161,7 @@ function makeVisitor(valley) {
   }
   // The address faces the participant. The handwritten side faces Rowan.
   paper.children[0].material=paperBack.material;paperBack.material=paperMaterial;
-  const pickup=v(-1.28,1.30,1.20),reading=v(-1.30,1.54,1.04);
+  const pickup=v(-1.28,1.42,1.06),reading=v(-1.30,1.55,1.02);
   let mode="welcome",site="hub",age=0,speaking=false,gesture=0,hatchPan=0,readCamera=0;
   const target=v(),gaze=v();
   function pointAt(worldPoint){
