@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-discovery-pilot3-v3",key="willow.experiment2.pilot3.v3";
+  const version="willow-discovery-pilot3-v4",key="willow.experiment2.pilot3.v4";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -12,10 +12,12 @@
   function newRun(){
     const orderOf=items=>review?[...items]:shuffled(items);
     const groupOrder=orderOf(Object.keys(Paths));
-    const buttonLayouts=Object.fromEntries(sites.map(place=>[place,groupOrder.flatMap(path=>
-      orderOf(Places[place].discoveries[path]).map((feature,i)=>({path,feature,label:Paths[path]+" "+(i+1)}))
-    ).map((slot,i)=>({...slot,position:i+1}))]));
-    return {version,button_layouts:buttonLayouts,
+    const buttonLayouts=Object.fromEntries(sites.map(place=>[place,groupOrder.flatMap((path,groupIndex)=>
+      orderOf(Places[place].discoveries[path]).map((feature,i)=>({
+        path,feature,label:Paths[path].options[i],position:i+1,category_position:groupIndex+1
+      }))
+    )]));
+    return {version,category_order:groupOrder,button_layouts:buttonLayouts,
       session:crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2),
       order:orderOf(sites),card_orders:Object.fromEntries(sites.map(p=>[p,review?features(p):shuffled(features(p))])),
       step:0,events:[],messages:[],choices:[],drafts:{},active_ms:{},open_action:null};
@@ -92,6 +94,43 @@
       b.classList.toggle("playing",b.dataset.feature===feature);
     }
   }
+  const inputSource=event=>event.pointerType||(event.detail===0?"keyboard":"button");
+  function explorationDock(place,previewFeature){
+    const dock=el("div",null,"exploration-dock"),controls=el("div",null,"exploration-controls");
+    const categories=el("div",null,"path-options"),groups=[];
+    categories.setAttribute("role","group");categories.setAttribute("aria-label","What to explore");
+    controls.append(el("p","Drag "+Places[place].subject+" to turn it.","explore-hint"),categories);
+    dock.append(controls);
+    const layout=run.button_layouts[place];
+    const lastChange=run.events.findLast(e=>e.place===place&&(e.type==="category_open"||e.type==="category_close"));
+    let selected=previewFeature?layout.find(slot=>slot.feature===previewFeature).path:
+      lastChange?.type==="category_open"?lastChange.path:null;
+
+    function updateGroups(){
+      for(const {path,trigger,panel} of groups){
+        panel.hidden=path!==selected;trigger.setAttribute("aria-expanded",String(!panel.hidden));
+      }
+    }
+    for(const [index,path] of run.category_order.entries()){
+      const label=Paths[path].label;
+      const trigger=button(label,event=>{
+        const previous=selected;
+        selected=previous===path?null:path;
+        updateGroups();
+        log(selected?"category_open":"category_close",{place,visit:visit(place),path,category_label:label,
+          category_position:index+1,previous_path:previous,input:inputSource(event),exploration_rt_ms:elapsed()});
+      });
+      trigger.id="category-"+path;trigger.classList.add("category-button");
+      const panel=el("div",null,"path-options discovery-options");panel.id="options-"+path;
+      trigger.setAttribute("aria-controls",panel.id);panel.setAttribute("role","group");panel.setAttribute("aria-labelledby",trigger.id);
+      for(const slot of layout.filter(slot=>slot.path===path)){
+        const option=button(slot.label,event=>stage.play(slot.feature,inputSource(event)));
+        option.classList.add("path-button");option.dataset.feature=slot.feature;panel.append(option);
+      }
+      groups.push({path,trigger,panel});categories.append(trigger);controls.append(panel);
+    }
+    updateGroups();return dock;
+  }
   const hooks={
     rotate(place,angle,input,start,delta,travel){
       log("rotate",{place,visit:visit(place),input,angle_rad:angle,start_angle_rad:start,delta_rad:delta,
@@ -107,9 +146,11 @@
         return;
       }
       const attempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.feature===feature).length;
-      const {path,position,label}=run.button_layouts[place].find(slot=>slot.feature===feature);
+      const {path,position,label,category_position}=run.button_layouts[place].find(slot=>slot.feature===feature);
+      const opened=run.events.findLast(e=>e.type==="category_open"&&e.place===place&&e.path===path);
       const pathAttempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.path===path).length;
-      run.open_action={place,feature,path,button_position:position,button_label:label,path_attempt:pathAttempt,attempt,visit:visit(place),action_id:run.events.length+1};
+      run.open_action={place,feature,path,category_position,category_open_sequence:opened.sequence,
+        button_position:position,button_label:label,path_attempt:pathAttempt,attempt,visit:visit(place),action_id:run.events.length+1};
       log("action_start",{...run.open_action,input,...view,exploration_rt_ms:elapsed(),part:Places[place].parts[feature][0]});
     },
     presented(place,feature,t){
@@ -137,7 +178,7 @@
     const events=run.events.filter(e=>e.place===place);
     const started=events.filter(e=>e.type==="action_start");
     const shown=events.filter(e=>e.type==="outcome_presented");
-    const rotations=events.filter(e=>e.type==="rotate");
+    const rotations=events.filter(e=>e.type==="rotate"),opened=events.filter(e=>e.type==="category_open");
     const feature_counts=run.button_layouts[place].map(slot=>{
       const count=type=>events.filter(e=>e.feature===slot.feature&&e.type===type).length;
       const presented=count("outcome_presented");
@@ -145,6 +186,8 @@
         presented,was_presented:presented>0,completed:count("action_complete"),interrupted:count("action_interrupted")};
     });
     return {available_features:features(place),feature_counts,started_order:started.map(e=>e.feature),
+      first_category_opened:opened[0]?.path??null,category_open_order:opened.map(e=>e.path),
+      inside_category_opens:opened.filter(e=>e.path==="inside").length,behavior_category_opens:opened.filter(e=>e.path==="activity").length,
       presented_order:shown.map(e=>e.feature),path_order:started.map(e=>e.path),first_path:started[0]?.path||null,
       inside_clicks:started.filter(e=>e.path==="inside").length,behavior_clicks:started.filter(e=>e.path==="activity").length,
       rotation_count:rotations.length,rotated:rotations.length>0,
@@ -357,17 +400,7 @@
         stage.interrupt();log("visit_exit",{place:s.place,visit:visit(s.place),active_ms:elapsed()});
         move(steps.findIndex(step=>step.phase==="ascent"&&step.place===s.place));
       });
-      const surface=screen(),dock=el("div",null,"exploration-dock");
-      const buttons=el("div",null,"path-options");buttons.setAttribute("role","group");
-      const place=s.place;
-      buttons.setAttribute("aria-label","Explore "+Places[place].subject);
-      for(const {label,path,feature} of run.button_layouts[place]){
-        const b=button(label,event=>{
-          stage.play(feature,event.pointerType||(event.detail===0?"keyboard":"button"));
-        });
-        b.classList.add("path-button");b.dataset.path=path;b.dataset.feature=feature;buttons.append(b);
-      }
-      dock.append(el("p","Try any button, as often as you like. Drag "+Places[place].subject+" to turn it.","explore-hint"),buttons);
+      const surface=screen(),dock=explorationDock(s.place,s.feature);
       leave.classList.add("return-control");surface.append(dock,leave);
       document.querySelector("#world").focus({preventScroll:true});
       if(s.phase==="action")stage.play(s.feature);
