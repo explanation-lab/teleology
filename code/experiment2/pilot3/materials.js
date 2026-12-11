@@ -5,27 +5,33 @@ const PilotMaterials = { habitats: {
   A5: {name: "Echo Cave", x: 16, z: -17}
 } };
 
-const Paths = {
-  inside: {label:"Look inside",features:["chambers","fan"]},
-  activity: {label:"See what it does",features:["behavior","purpose"]}
-};
+const Paths = {inside:"Look inside",activity:"See what it does"};
 const Places = {
-  meadow: {place:"Willow Meadow",name:"Zorp",plural:"Zorps",parts:{
-    chambers:["Chambers","Having a bead that moves through chambers inside"],
-    fan:["Fan","Having a fan that opens and closes inside"],
-    behavior:["Flight","Flying in circles"],purpose:["Flowers","Helping flowers grow"]
-  }}
+  meadow: {place:"Willow Meadow",name:"Zorp",subject:"Zorp",plural:"Zorps",
+    discoveries:{inside:["chambers","fan"],activity:["behavior","purpose"]},
+    parts:{
+      chambers:["Chambers","Having a bead that moves through chambers inside",.38],
+      fan:["Fan","Having a fan that opens and closes inside",.38],
+      behavior:["Flight","Flying in circles",.54],purpose:["Flowers","Helping flowers grow",.53]
+    }},
+  workshop: {place:"Village Workshop",name:"Reed device",subject:"the object",plural:"these devices",
+    discoveries:{inside:["rollers","shuttle"],activity:["behavior","purpose"]},
+    parts:{
+      rollers:["Rollers","Having grooved rollers that turn inside",.38],
+      shuttle:["Shuttle","Having a shuttle that slides along rails inside",.38],
+      behavior:["Ring","Spinning a ring",.29],purpose:["Cord","Making cord for people",.84]
+    }}
 };
 const VisitWords = {
-  assignment:["I’m Rowan, and I’d like you to meet Zorp.",
-    "When you come back, tell me the most important thing I should know to understand what Zorp is."],
-  preview:["Down there, you can turn Zorp and choose what you’d like to explore.",
-    "Shut the window so I can’t watch while you explore."],
+  assignment:["I’m Rowan, and I’d like you to explore an animal and an object.",
+    "After each visit, tell me the most important thing I should know to understand what it is."],
+  preview:(item,visit)=>visit===1?["Down there, you can turn "+item.subject+" and choose what you’d like to explore.",
+    "Shut the window so I can’t watch while you explore."]:["Here’s our next stop. Shut the window before you explore."],
   message:"What’s the most important thing I should know to understand what this is?",
   best:item=>"If someone asked you what "+item.plural+" are for, which answer do you think is the best one?"
 };
 const LiftControls = {
   preview:{label:"Shut the window",event:"window_shut"},
-  open_window:{line:"Open the window so I can see Zorp.",label:"Open the window",event:"window_opened"}
+  open_window:{label:"Open the window",event:"window_opened"}
 };
 function valleyAsset(path){return path;}

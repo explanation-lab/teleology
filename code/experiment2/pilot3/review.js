@@ -28,7 +28,7 @@ window.ValleyReview={
       if(index<0||index>=list.length)return;
       current=index;const s=list[index],groups=new Map();site.value=s.group;screen.replaceChildren();
       for(const step of list.filter(item=>item.group===s.group)){
-        const block={action:"Interactions",message:"Visitor message",receipt:"Visitor message",best_choice:"After the note"}[step.phase]||"Visit";
+        const block={action:"Interactions",message:"Visitor message",receipt:"Visitor message",best_choice:"After both notes"}[step.phase]||"Visit";
         if(!groups.has(block)){const g=document.createElement("optgroup");g.label=block;groups.set(block,g);screen.append(g);}
         groups.get(block).append(new Option(step.label,step.id));
       }
