@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Willow Valley · Zorp reviewer</title><link rel="icon" href="data:,"><link rel="stylesheet" href="study.css">
+<link rel="preload" href="assets/valley.jpg" as="image">
+<link rel="stylesheet" href="review.css"></head><body>
+<div id="app"><canvas id="world" aria-label="Willow Valley scene"></canvas></div>
+<main id="experiment" aria-label="Willow Valley"></main>
+<aside id="review-panel" aria-label="Researcher navigation">
+    <header><strong>Study reviewer</strong><button type="button" id="full-screen">Full screen</button><button type="button" id="toggle-review" aria-expanded="true" aria-controls="review-tools">Hide controls</button></header>
+    <p class="fullscreen-help" role="status" hidden></p>
+    <div id="review-tools">
+      <label>Site<select id="review-animal"></select></label>
+      <label>Screen<select id="review-screen"></select></label>
+      <label id="review-labels" hidden><input id="cover-labels" type="checkbox"> Cover picture labels</label>
+      <div class="review-actions"><button type="button" id="review-prev" aria-label="Previous screen">Previous</button><button type="button" id="review-replay">Replay</button><button type="button" id="review-next" aria-label="Next screen">Next</button></div>
+      <nav class="review-links"><a href="index.html">Participant view</a></nav>
+    </div>
+  </aside>
+<script src="vendor/three.min.js"></script><script src="vendor/gltf-loader.min.js"></script>
+<script src="materials.js"></script><script src="world/appearance.js"></script><script src="world/valley.js"></script>
+<script src="world/models.js"></script><script src="world/interior.js"></script><script src="world/meadow.js"></script><script src="world/lift.js"></script><script src="world/visitor.js"></script><script src="world/trail.js"></script>
+<script src="review.js"></script><script src="study.js"></script>
+<noscript>Enable JavaScript to visit Willow Valley.</noscript></body></html>
