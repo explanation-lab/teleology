@@ -1,9 +1,27 @@
-(() => {
+(async () => {
   "use strict";
-  const version="willow-discovery-pilot3-v4",key="willow.experiment2.pilot3.v4";
+  const version="willow-discovery-pilot3-adult-v5",query=new URLSearchParams(location.search);
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
+  const layouts={
+    inside_forward:{mirrorButtons:false,mirrorFeatures:false},
+    inside_reverse:{mirrorButtons:false,mirrorFeatures:true},
+    behavior_forward:{mirrorButtons:true,mirrorFeatures:false},
+    behavior_reverse:{mirrorButtons:true,mirrorFeatures:true}
+  };
+  let lab=null,psych=null;
+  if(!review&&(query.has("study")||query.has("PROLIFIC_PID")||query.has("mode"))){
+    const status=document.createElement("section");
+    status.className="message";status.setAttribute("role","status");status.textContent="Opening Willow Valley…";root.replaceChildren(status);
+    const {default:connect}=await import("./vendor/explanation-lab-client.js");
+    lab=await connect({experimentVersion:version});
+    if(lab.study.experimentVersion!==version||!Object.hasOwn(layouts,lab.launch.condition))
+      throw Error("Please open the current study link provided by the researcher.");
+    if(lab.launch.preflightToken){root.textContent="Sandbox connection verified.";return;}
+  }
+  const launchIdentity=lab?[lab.launch.studyKey,lab.launch.mode,lab.launch.condition,lab.launch.participant]:["preview"];
+  const key="willow.experiment2.pilot3.v5:"+JSON.stringify(launchIdentity);
   function shuffled(items){
     const result=[...items];
     for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
@@ -11,13 +29,16 @@
   }
   function newRun(){
     const orderOf=items=>review?[...items]:shuffled(items);
-    const groupOrder=orderOf(Object.keys(Paths));
-    const buttonLayouts=Object.fromEntries(sites.map(place=>[place,groupOrder.flatMap((path,groupIndex)=>
-      orderOf(Places[place].discoveries[path]).map((feature,i)=>({
-        path,feature,label:Paths[path].options[i],position:i+1,category_position:groupIndex+1
-      }))
-    )]));
-    return {version,category_order:groupOrder,button_layouts:buttonLayouts,
+    const condition=lab?.launch.condition??orderOf(Object.keys(layouts))[0];
+    const {mirrorButtons,mirrorFeatures}=layouts[condition];
+    const groupOrder=mirrorButtons?["activity","inside"]:["inside","activity"];
+    const buttonLayouts=Object.fromEntries(sites.map(place=>[place,groupOrder.flatMap((path,groupIndex)=>{
+      const items=[...Places[place].discoveries[path]];
+      if(mirrorFeatures!==(place==="workshop"))items.reverse();
+      return items.map((feature,i)=>({path,feature,label:Paths[path].options[mirrorButtons?1-i:i],
+        position:i+1,category_position:groupIndex+1}));
+    })]));
+    return {version,condition,started_at:Date.now(),category_order:groupOrder,button_layouts:buttonLayouts,
       session:crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2),
       order:orderOf(sites),card_orders:Object.fromEntries(sites.map(p=>[p,review?features(p):shuffled(features(p))])),
       step:0,events:[],messages:[],choices:[],drafts:{},active_ms:{},open_action:null};
@@ -76,7 +97,8 @@
 
   function move(index=run.step+1,follow=true){
     if(review){goReview(index,undefined,follow);return;}
-    checkpoint();started=null;clockKey=null;run.step=index;save();render();
+    checkpoint();started=null;clockKey=null;run.step=index;save();
+    psych.finishTrial({phase:current.phase,place:current.place??null});
   }
   function panel(kicker,title,body,label,fn){
     const card=el("article",null,"editorial"),h=el("h1",title);
@@ -149,7 +171,7 @@
       const {path,position,label,category_position}=run.button_layouts[place].find(slot=>slot.feature===feature);
       const opened=run.events.findLast(e=>e.type==="category_open"&&e.place===place&&e.path===path);
       const pathAttempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.path===path).length;
-      run.open_action={place,feature,path,category_position,category_open_sequence:opened.sequence,
+      run.open_action={place,feature,path,category_position,category_open_sequence:opened.sequence,start_active_ms:elapsed(),
         button_position:position,button_label:label,path_attempt:pathAttempt,attempt,visit:visit(place),action_id:run.events.length+1};
       log("action_start",{...run.open_action,input,...view,exploration_rt_ms:elapsed(),part:Places[place].parts[feature][0]});
     },
@@ -327,6 +349,40 @@
     a.href=url;a.download="willow-discovery-pilot3-"+run.session+".json";document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
+  function submissionRows(){
+    const rows=[{trial_type:"consent",trial_role:"consent",...run.consent},
+      {trial_type:"visit_order",order:run.order,category_order:run.category_order}];
+    for(const e of run.events)rows.push({trial_type:"visit_event",trial_role:"process",...e});
+    for(const place of run.order){
+      const note=run.messages.find(row=>row.place===place),choice=run.choices.find(row=>row.place===place);
+      if(!note||!choice||!run.consent?.accepted||!run.demographics)throw Error("The visit is incomplete.");
+      const {feature_counts, ...summary}=exposure(place);
+      rows.push({trial_type:"exploration_summary",trial_role:"response",place,visit:visit(place),...summary});
+      for(const feature of feature_counts)rows.push({trial_type:"discovery_counts",trial_role:"response",place,visit:visit(place),...feature});
+      rows.push({trial_type:"rowan_note",trial_role:"response",place,visit:note.visit,prompt:note.prompt,
+        recipient:note.recipient,visitor_view:note.visitor_view,text:note.text,rt_ms:note.rt_ms},
+        {trial_type:"best_choice",trial_role:"response",...choice});
+    }
+    rows.push({trial_type:"demographics",trial_role:"demographic",...run.demographics});
+    return rows.map((row,i)=>({...row,study_step:i+1,condition:run.condition}));
+  }
+  let submitting=false;
+  async function finishLab(){
+    if(submitting)return;
+    if(!run.receipt){
+      if(!run.events.some(e=>e.type==="complete"))log("complete");
+      submitting=true;panel(null,"Saving your responses…","Please keep this window open.");
+      try{
+        const result=await lab.submit(submissionRows(),{durationMs:Date.now()-run.started_at,showRetryScreen:false,
+          metadata:{experimentVersion:version,schemaVersion:lab.study.schemaVersion??"2.0.0",demographicFields:DEMOGRAPHIC_FIELDS}});
+        run.receipt={id:result.id,mode:result.mode};save();
+      }catch(error){
+        console.error(error);panel(null,"Your responses still need to be saved","Please keep this window open and try again.","Try again",finishLab);return;
+      }finally{submitting=false;}
+    }
+    if(lab.launch.mode==="production"){location.assign(lab.study.completionUrl);return;}
+    panel(null,"Your responses have been saved","Thank you for visiting Willow Valley!");
+  }
   function showForm(phase,token){
     const consent=phase==="consent",surface=el("section",null,"form-screen"),form=el("form",null,"study-form");
     surface.dataset.phase=phase;form.innerHTML=consent?DISCOVERY_CONSENT:DISCOVERY_DEMOGRAPHICS;
@@ -358,6 +414,7 @@
     const still=form||s.phase==="best_choice";
     world.inert=still;world.style.visibility=still?"hidden":"visible";
     if(still){stage?.pause();if(form)showForm(s.phase,token);else choice(s,token);return;}
+    if(s.phase==="end"&&lab){stage?.pause();await finishLab();return;}
     if(!stage)panel(null,"Opening Willow Valley…");
     try{await getStage();}catch(error){console.error(error);if(token===epoch)showFailure();return;}
     if(token!==epoch){if(current.phase==="best_choice")stage.pause();return;}
@@ -412,8 +469,24 @@
   }
   if(review)goReview=review.open(steps,(index,follow,sameScene)=>{run.step=index;if(sameScene)current=steps[index];else render(follow);});
   else{
-    if(run.open_action){const a=run.open_action;run.open_action=null;log("action_interrupted",{...a,reason:"page_reload"});}
+    if(run.open_action){const a=run.open_action;run.open_action=null;log("action_interrupted",{...a,reason:"page_reload",
+      elapsed_active_ms:Math.max(0,Math.round(run.active_ms["explore."+a.place]-a.start_active_ms))});}
     if(run.step>0&&steps[run.step].phase!=="end")log("session_resumed",{step:run.step});
-    save();render();
+    save();
+    if(steps[run.step].phase==="end"){await render();return;}
+    const host=el("div");host.hidden=true;document.body.append(host);
+    psych=initJsPsych({display_element:host,on_finish:()=>render()});
+    class ValleyStep {
+      static info={name:"willow-discovery",version:"1.0.0",parameters:{}};
+      trial(){render().catch(failed);}
+    }
+    await psych.run(steps.slice(run.step,-1).map(()=>({type:ValleyStep})));
   }
-})();
+})().catch(failed);
+function failed(error){
+  console.error(error);
+  const message=document.createElement("section");message.className="message";
+  const title=document.createElement("h1"),detail=document.createElement("p");
+  title.textContent="The visit could not open";detail.textContent=error.message;
+  message.append(title,detail);document.querySelector("#experiment").replaceChildren(message);
+}
