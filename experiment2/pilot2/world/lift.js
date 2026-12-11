@@ -96,7 +96,10 @@ function buildLift(root) {
   const hatch=group(root,left,0,front);
   box(hatch,teal,.57,0,.57,1.13,.10,1.13);
   for(let i=0;i<6;i++)box(hatch,steel,.57,.056,.115+i*.175,.94,.014,.049);
-  box(hatch,brass,.57,.08,.92,.24,.03,.06);
+  const latch=group(hatch,.57,.091,.86);
+  casting(latch,brass,0,0,0,.34,.035,.20,.014);
+  for(const x of [-.10,.10])beam(latch,brass,v(x,.016,0),v(x,.085,0),.026);
+  beam(latch,brass,v(-.115,.085,0),v(.115,.085,0),.031);
   const ladder=group(root,hatchX,0,front+.17),rail=group(ladder);
   const rungCount=10;
   for(const side of [-1,1]){
@@ -136,7 +139,24 @@ function buildLift(root) {
       limb.tip.position.copy(target);
     }
   }
-  const panelTargets={preview:[handle,shutter],lock:[lock,key],take_key:[key,lock],ladder:[hatch],unlock:[lock],open_window:[handle,shutter,lock]};
+  const panelTargets={preview:[handle,shutter],lock:[lock,key],take_key:[key],ladder:[hatch],unlock:[lock],open_window:[handle,shutter]};
+  const cuePoints={
+    preview:group(root,1.04,2.12,.06),open_window:group(root,.93,1.54,.065),
+    lock:group(lock,.04,0,.17),unlock:group(lock,.04,0,.17),
+    take_key:group(key,-.31,0,0),ladder:group(latch,0,.085,0)
+  };
+  const marked=[];
+  function mark(phase){
+    for(const [node,original,glow] of marked){node.material=original;glow.dispose();}
+    marked.length=0;
+    const emphasis={preview:[handle],open_window:[handle,shutter],lock:[key],take_key:[key],unlock:[bolt],ladder:[latch]};
+    for(const part of emphasis[phase]||[])part.traverse(node=>{
+      if(!node.isMesh||!node.material.emissive)return;
+      const original=node.material,glow=original.clone();
+      glow.emissive.set(0xffbb42);glow.emissiveIntensity=.67;node.material=glow;marked.push([node,original,glow]);
+    });
+    glass.material.opacity=phase==="preview"?.22:.09;
+  }
   const glass=mesh(root,new T.PlaneGeometry(4.72,2.44),new T.MeshBasicMaterial({
     color:0xb9e2e2,transparent:true,opacity:.09,side:T.DoubleSide,depthWrite:false
   }),0,1.62,0);
@@ -169,7 +189,7 @@ function buildLift(root) {
     climber.visible=pathPhase;
     if(pathPhase)poseClimber(-length*down,down,length);
   }
-  return {update,setLength,targets(phase){return panelTargets[phase]||[];}};
+  return {update,setLength,mark,controlPoint(phase,out){return cuePoints[phase].getWorldPosition(out);},targets(phase){return panelTargets[phase]||[];}};
 }
 
 // Each pair of stops has a surveyed cable centerline. The hanger follows the

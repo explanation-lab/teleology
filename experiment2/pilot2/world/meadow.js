@@ -22,7 +22,7 @@ async function makeMeadow(valley) {
     oval(bud,i===1?0xf5ae45:0xe5816a,0,.090,.01,.071,.23,.072);
     return bud;
   });
-  const skinColors=new Map(),windowSize={value:0},waistMeshes=[];
+  const skinColors=new Map(),windowSize={value:0},windowDirection={value:new T.Vector2(0,1)},waistMeshes=[];
   const arms=[zorp.getObjectByName("ArmL"),zorp.getObjectByName("ArmR")];
   let highestSpine=v(0,1.80,0);
   function classify(m){
@@ -53,10 +53,10 @@ async function makeMeadow(valley) {
     if(m.parent.name.startsWith("Zorp") && ["Lake blue","Belly"].includes(mat.name)){
       const cut=mat.clone();m.material=cut;
       cut.onBeforeCompile=shader=>{
-        shader.uniforms.windowSize=windowSize;
+        shader.uniforms.windowSize=windowSize;shader.uniforms.windowDirection=windowDirection;
         shader.vertexShader="varying vec3 torsoPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n torsoPoint = position;");
-        shader.fragmentShader="uniform float windowSize; varying vec3 torsoPoint;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>",
-          "#include <clipping_planes_fragment>\n if(torsoPoint.z > .065 && length((torsoPoint.xy-vec2(0.,.74))/vec2(.40,.44)) < windowSize) discard;");
+        shader.fragmentShader="uniform float windowSize; uniform vec2 windowDirection; varying vec3 torsoPoint;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>",
+          "#include <clipping_planes_fragment>\n if(dot(torsoPoint.xz,windowDirection) > .025 && length(vec2(dot(torsoPoint.xz,vec2(windowDirection.y,-windowDirection.x))/.40,(torsoPoint.y-.74)/.44)) < windowSize) discard;");
       };
       m.userData.body=true;
       // The torso and its pale bib must share the same waist or they pull apart.
@@ -108,7 +108,7 @@ async function makeMeadow(valley) {
     dropData.push({plant,j,release,wingPoint,from,to});m.visible=false;
   });
   const lilac=new T.Color(0xb17cde);
-  function tick(id,u,time) {
+  function tick(id,u,time,azimuth=.12) {
     const beat=Math.sin(time*2.4),p=pulse(u),fly=id==="purpose",circle=id==="behavior";
     zorp.position.copy(home);zorp.position.y+=.012*beat;zorp.rotation.set(0,restYaw,0,"YXZ");zorp.scale.setScalar(1);
     head.rotation.set(.018*beat,.035*Math.sin(time*1.6),.016*beat);tail.rotation.set(0,.05*beat,0);
@@ -123,7 +123,11 @@ async function makeMeadow(valley) {
     arms.forEach((arm,i)=>arm.rotation.z=(i?1:-1)*.72*pinch);
     zorp.rotation.y+=.48*pinch;
     if(id==="protection"){zorp.rotation.y-=1.48*p;head.rotation.y=-.12*p;wings.forEach((w,i)=>w.rotation.z+=(i?1:-1)*.48*p);}
-    if(id==="inside")zorp.rotation.y+=.66*p;
+    if(id==="inside"){
+      const a=azimuth-zorp.rotation.y;
+      windowDirection.value.set(Math.sin(a),Math.cos(a));
+      anatomy.rotation.y=a;anatomy.position.set(.15*Math.sin(a),.75,.15*Math.cos(a));
+    }
     if(circle){
       const travel=ramp(u,.07,.90),a=travel*tau*2,air=pulse(u,.02,.14,.84,.98);
       zorp.position.set(-1.25+.78*Math.cos(a)-.70*Math.sin(a),.76*air,.70*Math.cos(a)+.78*Math.sin(a)-.34);
@@ -147,10 +151,9 @@ async function makeMeadow(valley) {
       else {m.position.copy(d.from).lerp(d.to,Math.pow(fall,1.12));m.position.x+=.06*Math.sin(Math.PI*fall+d.j)*Math.sin(Math.PI*fall);}
     });
   }
-  return {site,root,anchors,object:zorp,tick,partAt(hit){
-      if(hit.object.userData.body && zorp.worldToLocal(hit.point.clone()).y<.33)return "size";
-      return hit.object.userData.part;
-    },setPurposeComplete(value){flowerMemory=value;},
+  return {site,root,anchors,object:zorp,tick,setPurposeComplete(value){flowerMemory=value;},
     framing(id,u){const wide=["purpose","behavior"].includes(id)?pulse(u,0,.17,.80,1):0;
-      return {look:v(-.22+.96*wide,1.38+.14*wide,.24),height:4.24+.60*wide,width:3.82+2.68*wide,angle:.12,lift:.20+.24*wide};}};
+      const circle=id==="behavior";
+      return {look:v(-.22+(circle?-.99:1.00)*wide,1.38+.30*wide,.24-(circle?.55:.1)*wide),
+        height:4.24+.31*wide,width:3.82+(circle?.48:1.14)*wide,angle:.12,lift:.20+.16*wide};}};
 }

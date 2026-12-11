@@ -24,7 +24,7 @@ window.ValleyReview={
       document.body.classList.toggle("cover-pictures",covered);
       document.querySelectorAll(".card").forEach((b,i)=>{if(covered)b.setAttribute("aria-label","Picture "+(i+1));else b.removeAttribute("aria-label");});
     }
-    function show(index,write="pushState",followVisit=false){
+    function show(index,write="pushState",followVisit=false,sameScene=false){
       if(index<0||index>=list.length)return;
       current=index;const s=list[index],groups=new Map();site.value=s.group;screen.replaceChildren();
       for(const step of list.filter(item=>item.group===s.group)){
@@ -35,10 +35,12 @@ window.ValleyReview={
       screen.value=s.id;$("review-prev").disabled=index===0;$("review-next").disabled=index===list.length-1;
       if(write&&params().get("step")!==s.id)param("step",s.id,write);
       $("review-labels").hidden=s.phase!=="best_choice";$("cover-labels").checked=params().get("labels")==="covered";
-      render(index,followVisit);cover();
+      $("review-regions").hidden=!["explore","action"].includes(s.phase);
+      $("show-regions").checked=params().get("regions")==="1";
+      render(index,followVisit,sameScene);cover();
     }
     function fromURL(){
-      const id=params().get("step")||"";
+      const id=(params().get("step")||"").replace(/^workshop\.action\.band_color$/,"workshop.action.spots");
       return Math.max(0,list.findIndex(s=>s.id===id));
     }
     site.onchange=()=>{
@@ -47,6 +49,10 @@ window.ValleyReview={
     };
     screen.onchange=()=>show(list.findIndex(s=>s.id===screen.value));
     $("review-prev").onclick=()=>show(current-1);$("review-next").onclick=()=>show(current+1);$("review-replay").onclick=()=>show(current,false);
+    $("show-regions").onchange=()=>{
+      param("regions",$("show-regions").checked?"1":null,"replaceState");
+      window.dispatchEvent(new Event("reviewregions"));
+    };
     $("cover-labels").onchange=()=>{param("labels",$("cover-labels").checked?"covered":null,"replaceState");cover();};
     const toggle=$("toggle-review");
     function setTools(open){tools.hidden=!open;toggle.setAttribute("aria-expanded",String(open));toggle.textContent=open?"Hide controls":"Show controls";}

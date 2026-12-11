@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-gondola-dialogue-v5",key="willow.experiment2.pilot2.v5";
+  const version="willow-discovery-v6",key="willow.experiment2.pilot2.v6";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -84,16 +84,16 @@
   const hooks={
     rotate(place,angle,input){log("rotate",{place,angle_rad:+angle.toFixed(3),input});},
     miss(place,input){log("touch_without_action",{place,input});},
-    start(place,feature,input){
+    start(place,feature,input,region){
       if(review){
         if(current.phase==="action"&&feature!==current.feature){
-          goReview(steps.findIndex(s=>s.phase==="action"&&s.place===place&&s.feature===feature));
+          goReview(steps.findIndex(s=>s.phase==="action"&&s.place===place&&s.feature===feature),undefined,false,true);
         }
         return;
       }
       const attempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.feature===feature).length;
       run.open_action={place,feature,attempt,visit:visit(place),action_id:run.events.length+1};
-      log("action_start",{...run.open_action,input,part:Places[place].parts[feature][0]});
+      log("action_start",{...run.open_action,input,...region,part:Places[place].parts[feature][0]});
     },
     presented(place,feature,t){
       if(run.open_action)log("outcome_presented",{...run.open_action,animation_ms:Math.round(t*1000)});
@@ -138,10 +138,11 @@
     surface.append(stack);
     // A single closed outline forms both the curved balloon and its tapered tail.
     // Place the tip beside Rowan’s projected mouth in either tablet orientation.
-    function position(mouth=stage.speakerPosition()){
+    let mouth=stage.speakerPosition();
+    function position(){
       if(!surface.isConnected)return;
       const w=bubble.offsetWidth,h=bubble.offsetHeight;
-      const x=Math.max(10,Math.min(innerWidth-w-12,mouth.x+Math.min(65,innerWidth*.045)));
+      const x=Math.max(10,Math.min(innerWidth-w-12,Math.max(innerWidth*.50-w/2,mouth.x+Math.min(65,innerWidth*.045))));
       const y=Math.max(12,Math.min(innerHeight-h-66,mouth.y-h-Math.min(32,innerHeight*.035)));
       stack.style.left=x+"px";stack.style.top=y+"px";
       const tx=mouth.x-x+11,ty=mouth.y-y-4;
@@ -153,6 +154,15 @@
         " Q "+w*.11+" "+h*.86+" "+w*.12+" "+h*.78+
         " Q 1.6 "+h*.68+" 1.6 "+h*.49+" C 1.6 "+h*.17+" "+w*.18+" 1.6 "+w*.50+" 1.6 Z");
     }
+    // Measure the full script once. Neither the body animation nor a shorter sentence moves the balloon.
+    function measure(){
+      const currentText=words.textContent;bubble.style.height="";
+      bubble.style.width=Math.round(Math.min(innerWidth*.56,460))+"px";
+      let height=0;
+      for(const sentence of sentences){words.textContent=sentence;height=Math.max(height,bubble.offsetHeight);}
+      words.textContent=currentText;bubble.style.height=height+"px";position();
+    }
+    measure();
     let next=0,timer=null,deadline=0,remaining=0,finished=false;
     const briefing=["welcome","preview"].includes(current.phase);
     function schedule(delay){
@@ -173,7 +183,7 @@
       if(document.hidden){remaining=0;return;}
       if(next===sentences.length){ready();return;}
       const sentence=sentences[next++];words.textContent=sentence;position();
-      if(!briefing&&sentences.length===1){ready();return;}
+      if(!briefing&&current.phase!=="ladder"&&sentences.length===1){ready();return;}
       schedule(Math.max(1900,650+sentence.split(/\s+/).length*330));
     }
     function visibility(){
@@ -181,16 +191,15 @@
         clearTimeout(timer);timer=null;remaining=Math.max(0,deadline-performance.now());
       }else if(!document.hidden&&!finished&&timer===null)schedule(remaining);
     }
-    const size=new ResizeObserver(()=>position());size.observe(bubble);size.observe(surface);
-    stage.onSpeakerMove(position);
+
     // Refresh the anchor after the 3D camera has adopted a new viewport.
     let frame=0;
-    function resized(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>position());});}
+    function resized(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{mouth=stage.speakerPosition();measure();});});}
     window.addEventListener("resize",resized);document.addEventListener("visibilitychange",visibility);
     stopSpeech=()=>{
-      clearTimeout(timer);cancelAnimationFrame(frame);size.disconnect();
+      clearTimeout(timer);cancelAnimationFrame(frame);
       window.removeEventListener("resize",resized);document.removeEventListener("visibilitychange",visibility);
-      stage.onSpeakerMove(null);stage.speaking(false);stopSpeech=null;
+      stage.speaking(false);stopSpeech=null;
     };
     focus(bubble);stage.speaking(true);
     if(document.hidden)schedule(0);else deliver();
@@ -205,13 +214,18 @@
     stage.meet(s.place,s.phase);
     if(s.phase==="preview")log("visitor_window",{place:s.place,visit:visit(s.place),pose:"rest"});
     startClock();
-    let b,readyAt=elapsed();
-    ({b}=talk(step.line||VisitWords.preview(Places[s.place]),step.label,act,()=>{
-      readyAt=elapsed();stage.arm(act);
-    }));
+    let readyAt=0;
+    const cue=el("button",null,"hardware-control");cue.type="button";cue.hidden=true;cue.disabled=true;
+    cue.setAttribute("aria-label",step.label);cue.dataset.hardware=s.phase;
+    cue.onclick=e=>act(e.detail===0?"keyboard":"scene");
+    talk(step.line||VisitWords.preview(Places[s.place]),null,null,()=>{
+      const surface=root.querySelector(".screen");surface.append(cue);
+      if(s.phase==="ladder")surface.querySelector(".bubble-stack").hidden=true;
+      stage.arm(act,cue,()=>{readyAt=elapsed();cue.disabled=false;});
+    });
     function act(input){
-      if(token!==epoch||b.disabled)return;
-      b.disabled=true;const rt=elapsed();
+      if(token!==epoch||cue.disabled)return;
+      cue.hidden=true;cue.disabled=true;const rt=elapsed();
       const done=()=>{
         if(token!==epoch)return;
         log(step.event,{place:s.place,visit:visit(s.place),input,rt_ms:rt,control_rt_ms:rt-readyAt});advance();
@@ -320,7 +334,7 @@
       panel(null,"Thank you for visiting Willow Valley!",review?"This is the end of the participant visit.":"Your visit is complete. You can save a copy of your responses.",review?null:"Save responses",download);
     }
   }
-  if(review)goReview=review.open(steps,(index,follow)=>{run.step=index;render(follow);});
+  if(review)goReview=review.open(steps,(index,follow,sameScene)=>{run.step=index;if(sameScene)current=steps[index];else render(follow);});
   else{
     if(run.open_action){const a=run.open_action;run.open_action=null;log("action_interrupted",{...a,reason:"page_reload"});}
     if(run.step>0&&steps[run.step].phase!=="end")log("session_resumed",{step:run.step});

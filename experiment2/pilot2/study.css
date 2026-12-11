@@ -155,3 +155,10 @@ h1,p{margin:0}h1:focus{outline:0}
  background:#ffc547;box-shadow:none;translate:0 2px}
 @media(orientation:portrait){.bubble-stack{max-width:min(59vw,440px)}}
 @media(max-height:570px){.rowan-bubble{padding:15px 32px}.bubble-words{font-size:18px}.writing-paper{bottom:8px;padding:7px 14px}}
+
+/* A transparent target traces the hardware. The glass, key and latch stay visible within it. */
+.hardware-control{position:absolute;transform:translate(-50%,-50%);width:clamp(49px,4.8vw,68px);height:clamp(49px,4.8vw,68px);
+ border:3px solid #fff8c8;border-radius:50%;background:transparent;box-shadow:0 0 0 2px #725425,0 0 13px 5px #ffcb45bd;cursor:pointer}
+.hardware-control:hover,.hardware-control:focus-visible{border-color:white;background:#ffda652e;outline:4px solid #ffcd42;outline-offset:3px}
+
+.region-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
