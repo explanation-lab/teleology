@@ -141,7 +141,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     finishDrag(true);
   });
   document.addEventListener("keydown",e=>{
-    if(e.target!==canvas&&!e.target.closest?.(".path-button"))return;
+    if(e.target!==canvas&&!e.target.closest?.(".exploration-dock button"))return;
     if(!allowInput||journey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
     e.preventDefault();rotate(e.key==="ArrowLeft"?-.26:.26,"keyboard");
   });
@@ -161,7 +161,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     stations[place]?.tick(null,0,clock);
     journey=null;place=to;allowInput=interactive;canLook=pan;panAcross=orbit;onOrbitEnd=onOrbitComplete;panTime=0;lookOffset=0;yaw=0;drag=null;
     canvas.tabIndex=interactive?0:-1;
-    canvas.setAttribute("aria-label",interactive?"Exploration scene. Drag or use the arrow keys to turn. Choose any of the four buttons to explore.":"Willow Valley scene");
+    canvas.setAttribute("aria-label",interactive?"Exploration scene. Drag or use the arrow keys to turn. Open a category, then choose an option to explore.":"Willow Valley scene");
     for(const id of Object.keys(stations))stations[id].root.visible=to==="hub"||id===to;
     if(interactive&&stations[to]){
       visitor.set(to,"waiting");visitor.dock(cable.docks[to],cable.yaw);visitor.tick(0,true);
