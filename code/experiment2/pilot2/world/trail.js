@@ -34,11 +34,16 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   const markers=new Map();
   const regions=makeDiscoveryRegions(renderer,valley.scene,camera);
   for(const station of Object.values(stations))regions.prepare(station.object);
-  let regionArea=0,previewMap=null,lastMapFrame=0;
+  let regionArea=0,previewMap=null,renderedYaw=null,mappedYaw=null,renderedAction=false;
   if(reviewing){
     previewMap=document.createElement("canvas");previewMap.className="region-preview";previewMap.hidden=true;
     canvas.after(previewMap);
-    window.addEventListener("reviewregions",()=>{positionDirty=true;if(allowInput)locateParts();});
+    window.addEventListener("reviewregions",()=>{
+      previewMap.hidden=!allowInput||!document.querySelector("#show-regions").checked;
+      if(!previewMap.hidden&&renderedYaw!==null){
+        if(positionDirty)locateParts();else regions.paintPreview(previewMap);
+      }
+    });
   }
   const duration=6.2;
   let conversation=false,mode="",operation=null,control=null,onReceived=null;
@@ -64,10 +69,11 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   let yaw=0,slowFrames=0;
   let width=0,height=0,positionDirty=true,lookOffset=0,drag=null,canLook=false,panTime=0,panAcross=false,onOrbitEnd=null;
   function resize(){
-    width=canvas.clientWidth;height=canvas.clientHeight;positionDirty=true;
+    width=canvas.clientWidth;height=canvas.clientHeight;positionDirty=true;mappedYaw=null;
     renderer.setSize(width,height,false);camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(canvas);resize();
+  let resizePending=false;
+  new ResizeObserver(()=>{resizePending=true;}).observe(canvas);resize();
   function frame(destination,id,u){
     if(destination==="hub"){
       const center=v(-1,1.65,-5),factor=Math.max(1,Math.min(1.65,1.28/camera.aspect));
@@ -106,7 +112,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     for(const [id,[label]] of Object.entries(Places[place].parts)){
       const button=document.createElement("button");
       button.className="part-focus";button.type="button";button.setAttribute("aria-label",label);
-      button.addEventListener("focus",()=>{if(positionDirty)locateParts();});
+      button.addEventListener("focus",()=>{if(positionDirty&&renderedYaw!==null)locateParts();});
       button.addEventListener("click",()=>startAction(id,false,"keyboard"));
       overlay.append(button);markers.set(id,button);
     }
@@ -116,25 +122,26 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     positionDirty=false;
     if(!allowInput||!markers.size||!width||!height)return;
     const map=regions.layout(stations[place],width,height);regionArea=map.area;
-    if(previewMap){
-      previewMap.hidden=!document.querySelector("#show-regions").checked;
-      if(!previewMap.hidden){regions.paintPreview(previewMap);lastMapFrame=clock;}
-    }
+    mappedYaw=renderedYaw;
+    if(previewMap&&!previewMap.hidden)regions.paintPreview(previewMap);
     for(const [id,button] of markers){
       const pos=map.centers.get(id);if(!pos)continue;
       button.style.left=pos.x+"px";button.style.top=pos.y+"px";
     }
   }
-  function hit(ev,activate=false){
-    if(!stations[place]||journey||!allowInput||!active)return null;
-    if(activate||positionDirty)locateParts();
+  function hit(ev){
+    if(!allowInput||!active||renderedYaw===null)return null;
+    if(positionDirty)locateParts();
     const rect=canvas.getBoundingClientRect();
-    return regions.hit(ev.clientX-rect.left,ev.clientY-rect.top,width,height);
+    return regions.hit(ev.clientX-rect.left,ev.clientY-rect.top,rect.width,rect.height);
+  }
+  function pickDetails(){
+    return {view_yaw_rad:+(renderedYaw??yaw).toFixed(4),region_area_css_px2:+regionArea.toFixed(1)};
   }
   function rotate(amount,source){
     if(action)interrupt("turned_view");
     if(place==="hub"){lookOffset=T.MathUtils.clamp(lookOffset+amount,-1,1);return;}
-    yaw=Math.atan2(Math.sin(yaw+amount),Math.cos(yaw+amount));positionDirty=true;
+    yaw=Math.atan2(Math.sin(yaw+amount),Math.cos(yaw+amount));
     if(source==="keyboard")callbacks.rotate(place,yaw,source);
   }
   function onHardware(e){
@@ -150,10 +157,14 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   canvas.addEventListener("click",e=>{if(onHardware(e))control("scene");});
   canvas.addEventListener("pointerdown",e=>{
     if(e.button!==0||!e.isPrimary||(!canLook&&!allowInput)||journey)return;
-    drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,moved:false,id:e.pointerId,target:hit(e,true)};
+    if(drag||(allowInput&&renderedYaw===null))return;
+    const target=hit(e);
+    drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,moved:false,id:e.pointerId,target,details:target?pickDetails():null};
     canvas.setPointerCapture(e.pointerId);
   });
-  canvas.addEventListener("lostpointercapture",()=>{drag=null;});
+  function cancelDrag(e){if(drag?.id===e.pointerId)drag=null;}
+  canvas.addEventListener("lostpointercapture",cancelDrag);
+  canvas.addEventListener("pointercancel",cancelDrag);
   canvas.addEventListener("pointermove",e=>{
     if(drag&&drag.id===e.pointerId){
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=7)drag.moved=true;
@@ -163,27 +174,27 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   });
   canvas.addEventListener("pointerup",e=>{
     if(!drag||drag.id!==e.pointerId)return;
-    const {moved,startYaw,target}=drag;drag=null;
+    const {moved,startYaw,target,details}=drag;drag=null;
     if(moved){if(stations[place]&&Math.abs(yaw-startYaw)>.015)callbacks.rotate(place,yaw,e.pointerType);return;}
-    const id=target||hit(e,true);
-    if(id)startAction(id,false,e.pointerType);
+    if(target)startAction(target,false,e.pointerType,details);
     else if(allowInput&&stations[place])callbacks.miss(place,e.pointerType);
   });
   canvas.addEventListener("keydown",e=>{
     if(!allowInput||journey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
     e.preventDefault();rotate(e.key==="ArrowLeft"?-.26:.26,"keyboard");
   });
-  function startAction(id,preview=false,source="review"){
+  function startAction(id,preview=false,source="review",details=null){
     if(journey||!active||(!allowInput&&!preview)||!stations[place])return;
     if(action)interrupt("selected_part",id);
     action={id,elapsed:0,shown:false};
-    toggleMarkers(allowInput);canvas.style.cursor="";callbacks.start(place,id,source,{view_yaw_rad:+yaw.toFixed(4),region_area_css_px2:+regionArea.toFixed(1)});
+    toggleMarkers(allowInput);canvas.style.cursor="";callbacks.start(place,id,source,details||pickDetails());
   }
   function interrupt(reason="left_scene",nextFeature=null){
-    if(action){const old=action;action=null;callbacks.end(place,old.id,old.elapsed,false,reason,nextFeature);positionDirty=true;}
+    if(action){const old=action;action=null;callbacks.end(place,old.id,old.elapsed,false,reason,nextFeature);}
   }
   function show(to,{interactive=false,pan=false,orbit=false,onOrbitComplete=null}={}){
     interrupt();
+    renderedYaw=null;renderedAction=false;positionDirty=true;
     if(previewMap)previewMap.hidden=true;
     clearHardware();focusGroup.visible=false;valley.shadeForNote(false);conversation=false;visitor.root.visible=false;operation=null;control=null;onReceived=null;
     for(const [id,station] of Object.entries(stations))station.setPurposeComplete(!reviewing&&completedOutcomes.has(id));
@@ -197,7 +208,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     }
     canvas.style.cursor=pan?"grab":"";canvas.classList.toggle("look",pan);
     valley.lightAt(stations[to]?.site||null);setCamera(frame(to,null,0));
-    stations[to]?.tick(null,0,clock);stations[to]?.object.updateWorldMatrix(true,true);enableParts();locateParts();toggleMarkers(interactive);resume();
+    stations[to]?.tick(null,0,clock);stations[to]?.object.updateWorldMatrix(true,true);enableParts();toggleMarkers(interactive);resume();
   }
   function meet(to,phase,message="",received=null){
     show(to);conversation=true;mode=phase;onReceived=received;
@@ -234,6 +245,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();interrupt();pause();callbacks.failure();});
   function draw(now){
     raf=0;if(!active||document.hidden)return;
+    if(resizePending){resize();resizePending=false;}
     const dt=lastFrame===null?0:Math.min((now-lastFrame)/1000,.45);lastFrame=now;clock+=dt;
     slowFrames=dt>.12?slowFrames+1:0;
     if(slowFrames>=8&&renderer.getPixelRatio()>.7){
@@ -274,13 +286,24 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     }else if(s){
       if(action)action.elapsed=Math.min(duration,action.elapsed+dt);
       const id=action?.id,u=(action?.elapsed||0)/duration;
-      s.tick(id,u,clock,yaw+s.framing(null,0).angle);const view=frame(place,id,u);if(allowInput){clearFieldView(view);s.clearView?.(view.eye);}setCamera(view);if(allowInput&&action)positionDirty=true;
-      if(allowInput&&positionDirty&&((!drag?.moved&&(!action||overlay.contains(document.activeElement)))||(previewMap&&!previewMap.hidden&&clock-lastMapFrame>.12)))locateParts();
+      s.tick(id,u,clock,yaw+s.framing(null,0).angle);const view=frame(place,id,u);if(allowInput){clearFieldView(view);s.clearView?.(view.eye);}setCamera(view);
     }else{
       panTime+=dt;setCamera(frame("hub",null,0));
       if(onOrbitEnd&&panTime>=2.35){const done=onOrbitEnd;onOrbitEnd=null;done();}
     }
     if(!reduced)valley.breeze(clock);valley.wheel.rotation.z=.31+clock*.39;renderer.render(valley.scene,camera);
+    if(allowInput&&s){
+      // Orbit events queue a new yaw. Pick against the pose actually drawn, including
+      // during a drag or animation. Zorp also breathes and moves its wings at rest.
+      const first=renderedYaw===null;
+      if(first&&previewMap)previewMap.hidden=!document.querySelector("#show-regions").checked;
+      const settled=!action&&!drag?.moved&&(renderedAction||mappedYaw!==yaw);
+      if(first||yaw!==renderedYaw||action||renderedAction||place==="meadow")positionDirty=true;
+      renderedYaw=yaw;renderedAction=Boolean(action);
+      // Keep keyboard targets in position when the scene settles. During motion,
+      // an unseen map is lazy, but a visible map or focus ring must match this frame.
+      if(positionDirty&&(first||settled||(previewMap&&!previewMap.hidden)||overlay.contains(document.activeElement)))locateParts();
+    }
     if(afterFrame)afterFrame();
     if(received&&onReceived){const done=onReceived;onReceived=null;done();}
     if(action){
@@ -291,7 +314,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
         action.shown=true;callbacks.presented(place,action.id,action.elapsed);
       }
       if(action.elapsed>=duration){
-        const {id,elapsed}=action;if(id==="purpose"){s.setPurposeComplete(true);if(!reviewing)completedOutcomes.add(place);}action=null;positionDirty=true;callbacks.end(place,id,elapsed,true);
+        const {id,elapsed}=action;if(id==="purpose"){s.setPurposeComplete(true);if(!reviewing)completedOutcomes.add(place);}action=null;callbacks.end(place,id,elapsed,true);
         toggleMarkers(allowInput);
       }
     }
