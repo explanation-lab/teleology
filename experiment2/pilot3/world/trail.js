@@ -5,7 +5,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const valley=createValleyScene(renderer),camera=valley.camera,aim=v();
   const visitor=makeVisitor(valley);visitor.root.visible=false;
-  const stations={meadow:await makeMeadow(valley)};
+  const stations={meadow:await makeMeadow(valley),workshop:makeWorkshop(valley)};
   // A soft pool and a narrow shaft make the referent visible through the open glass.
   const lamp=new T.SpotLight(0xffedbc,58,14,.39,.78,2);
   const focusGroup=new T.Group();valley.scene.add(focusGroup);focusGroup.add(lamp,lamp.target);
@@ -75,6 +75,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     else if(height<=490)look.y-=half*.17;
     const distance=half/Math.tan(T.MathUtils.degToRad(fov/2));
     const angle=f.angle+yaw;
+    if(f.foreground){look.x+=Math.sin(angle)*f.foreground;look.z+=Math.cos(angle)*f.foreground;}
     const offset=v(Math.sin(angle),f.lift,Math.cos(angle)).normalize().multiplyScalar(distance);
     return {eye:look.clone().add(offset),look,fov};
   }
@@ -244,7 +245,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     if(received&&onReceived){const done=onReceived;onReceived=null;done();}
     if(action){
       // Timestamp the first rendered identifiable consequence, independently of initiation.
-      const threshold={purpose:.53,behavior:.54,chambers:.38,fan:.38}[action.id];
+      const threshold=Places[place].parts[action.id][2];
       if(!action.shown&&action.elapsed>=duration*threshold){
         action.shown=true;callbacks.presented(place,action.id,action.elapsed);
       }
@@ -254,7 +255,8 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     }
     if(!raf&&active&&!document.hidden)raf=requestAnimationFrame(draw);
   }
-  stations.meadow.tick(null,0,0);setCamera(frame("hub",null,0));
+  for(const station of Object.values(stations))station.tick(null,0,0);
+  setCamera(frame("hub",null,0));
   resume();
   function speakerPosition(){
     const p=visitor.mouthPosition(screenPoint).project(camera);

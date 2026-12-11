@@ -213,8 +213,7 @@ function makeCableway(valley,stations){
     return docks[a].clone().lerp(docks[b],u).add(v(0,lift*Math.sin(Math.PI*u)**2,0));
   }
   const wireMat=paint(0x394a4c,.48),pylon=paint(0x54706e,.23);
-  for(const b of Object.keys(stations)){
-    const a="hub";
+  for(const [a,b] of [["hub","meadow"],["meadow","workshop"],["workshop","hub"]]){
     class Cable extends T.Curve{getPoint(t){return point(a,b,t).add(hanger);}}
     const wire=mesh(valley.scene,new T.TubeGeometry(new Cable(),64,.032,7,false),wireMat);
     wire.castShadow=false;

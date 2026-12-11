@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const version="willow-zorp-pilot3-v1",key="willow.experiment2.pilot3.v1";
+  const version="willow-discovery-pilot3-v2",key="willow.experiment2.pilot3.v2";
   const root=document.querySelector("#experiment"),world=document.querySelector("#app"),review=window.ValleyReview;
   const sites=Object.keys(Places);
   const features=place=>Object.keys(Places[place].parts);
@@ -12,9 +12,10 @@
   function newRun(){
     const orderOf=items=>review?[...items]:shuffled(items);
     return {version,button_order:orderOf(Object.keys(Paths)),
-      discovery_orders:Object.fromEntries(Object.entries(Paths).map(([path,item])=>[path,orderOf(item.features)])),
+      discovery_orders:Object.fromEntries(sites.map(place=>[place,Object.fromEntries(
+        Object.entries(Places[place].discoveries).map(([path,items])=>[path,orderOf(items)]))])),
       session:crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2),
-      order:[...sites],card_orders:Object.fromEntries(sites.map(p=>[p,review?features(p):shuffled(features(p))])),
+      order:orderOf(sites),card_orders:Object.fromEntries(sites.map(p=>[p,review?features(p):shuffled(features(p))])),
       step:0,events:[],messages:[],choices:[],drafts:{},active_ms:{},open_action:null};
   }
   let run;
@@ -29,7 +30,8 @@
   for(const place of run.order){
     for(const phase of ["travel","preview","descent","explore"])steps.push({phase,place});
     if(review)for(const feature of features(place))steps.push({phase:"action",place,feature});
-    for(const phase of ["ascent","open_window","message","receipt","return"])steps.push({phase,place});
+    for(const phase of ["ascent","open_window","message","receipt"])steps.push({phase,place});
+    if(place===run.order.at(-1))steps.push({phase:"return",place});
   }
   for(const place of run.order)steps.push({phase:"best_choice",place});
   steps.push({phase:"end",group:"end"});
@@ -83,19 +85,19 @@
     copy.append(h,p);bar.append(copy);const b=label?button(label,fn):null;if(b)bar.append(b);
     screen().append(bar);focus(h);return {p,b};
   }
-  const pathFor=id=>Object.keys(Paths).find(path=>Paths[path].features.includes(id));
-  function markPlaying(feature){
+  const pathFor=(place,id)=>Object.keys(Paths).find(path=>Places[place].discoveries[path].includes(id));
+  function markPlaying(place,feature){
     const hint=root.querySelector(".explore-hint");
-    if(hint&&feature)hint.textContent="Choose either button again to see more. Drag Zorp to turn it.";
+    if(hint&&feature)hint.textContent="Choose either button again to see more. Drag "+Places[place].subject+" to turn it.";
     for(const b of root.querySelectorAll(".path-button")){
-      b.classList.toggle("playing",b.dataset.path===pathFor(feature));
+      b.classList.toggle("playing",b.dataset.path===pathFor(place,feature));
     }
   }
   const hooks={
     rotate(place,angle,input){log("rotate",{place,angle_rad:+angle.toFixed(3),input});},
     miss(place,input){log("touch_without_action",{place,input});},
     start(place,feature,input,view){
-      markPlaying(feature);
+      markPlaying(place,feature);
       if(review){
         if(current.phase==="action"&&feature!==current.feature){
           goReview(steps.findIndex(s=>s.phase==="action"&&s.place===place&&s.feature===feature),undefined,false,true);
@@ -103,8 +105,8 @@
         return;
       }
       const attempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.feature===feature).length;
-      const path=pathFor(feature);
-      const pathAttempt=1+run.events.filter(e=>e.type==="action_start"&&e.path===path).length;
+      const path=pathFor(place,feature);
+      const pathAttempt=1+run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.path===path).length;
       run.open_action={place,feature,path,button_position:run.button_order.indexOf(path)+1,path_attempt:pathAttempt,attempt,visit:visit(place),action_id:run.events.length+1};
       log("action_start",{...run.open_action,input,...view,exploration_rt_ms:elapsed(),part:Places[place].parts[feature][0]});
     },
@@ -112,7 +114,7 @@
       if(run.open_action)log("outcome_presented",{...run.open_action,animation_ms:Math.round(t*1000)});
     },
     end(place,feature,t,complete,reason,nextFeature){
-      markPlaying(null);
+      markPlaying(place,null);
       if(!run.open_action)return;
       const a=run.open_action;run.open_action=null;log(complete?"action_complete":"action_interrupted",{...a,animation_ms:Math.round(t*1000),...(complete?{}:{reason,next_feature:nextFeature})});
     },
@@ -213,7 +215,9 @@
     const cue=el("button",null,"hardware-control");cue.type="button";cue.hidden=true;cue.disabled=true;
     cue.setAttribute("aria-label",step.label);cue.dataset.hardware=s.phase;
     cue.onclick=e=>act(e.detail===0?"keyboard":"scene");
-    talk(step.line||VisitWords.preview,null,null,()=>{
+    const item=Places[s.place];
+    const words=s.phase==="preview"?VisitWords.preview(item,visit(s.place)):"Open the window so I can see "+item.subject+".";
+    talk(words,null,null,()=>{
       const surface=root.querySelector(".screen");surface.append(cue);
       stage.arm(act,cue,()=>{readyAt=elapsed();cue.disabled=false;});
     });
@@ -265,7 +269,7 @@
   }
   function download(){
     const a=el("a"),url=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:"application/json"}));
-    a.href=url;a.download="willow-zorp-pilot3-"+run.session+".json";document.body.append(a);a.click();a.remove();
+    a.href=url;a.download="willow-discovery-pilot3-"+run.session+".json";document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   async function render(follow=false){
@@ -290,13 +294,13 @@
       const acknowledge=()=>{
         if(token!==epoch)return;
         if(!run.events.some(e=>e.type==="note_received"&&e.place===s.place))log("note_received",{place:s.place,visit:visit(s.place)});
-        talk("Thanks! I’ve got your note.","Ride back with Rowan",advance);
+        talk("Thanks! I’ve got your note.",visit(s.place)<run.order.length?"Ride to the next stop":"Ride back with Rowan",advance);
       };
       stage.meet(s.place,s.phase,note?.text||"",s.phase==="receipt"?acknowledge:null);
       if(s.phase==="message")writeMessage(s,token);else screen("conversation");
     }else if(s.phase==="travel"||s.phase==="return"||s.phase==="descent"||s.phase==="ascent"){
       const outward=s.phase==="travel",ladder=s.phase==="descent"||s.phase==="ascent";
-      const from=outward?"hub":s.place,to=outward?s.place:"hub";
+      const from=outward?(run.order[visit(s.place)-2]||"hub"):s.place,to=outward?s.place:"hub";
       const title=ladder?(s.phase==="descent"?"You climb down the rope ladder":"You climb back up to Rowan"):
         (outward?"Riding to "+Places[s.place].place:"Riding back to the valley station");
       const manual=review&&!follow,{b}=footer(title,"",manual?"Continue":null,advance);
@@ -318,22 +322,23 @@
       });
       const surface=screen(),dock=el("div",null,"exploration-dock");
       const buttons=el("div",null,"path-options");buttons.setAttribute("role","group");
-      buttons.setAttribute("aria-label","Explore Zorp");
-      const counts=Object.fromEntries(run.button_order.map(path=>[path,run.events.filter(e=>e.type==="action_start"&&e.path===path).length]));
+      const place=s.place;
+      buttons.setAttribute("aria-label","Explore "+Places[place].subject);
+      const counts=Object.fromEntries(run.button_order.map(path=>[path,run.events.filter(e=>e.type==="action_start"&&e.place===place&&e.path===path).length]));
       for(const path of run.button_order){
-        const b=button(Paths[path].label,event=>{
-          const order=run.discovery_orders[path];
+        const b=button(Paths[path],event=>{
+          const order=run.discovery_orders[place][path];
           const feature=order[counts[path]++%order.length];
           stage.play(feature,event.pointerType||(event.detail===0?"keyboard":"button"));
         });
         b.classList.add("path-button");b.dataset.path=path;buttons.append(b);
       }
-      dock.append(el("p","Choose a button to explore. Drag Zorp to turn it.","explore-hint"),buttons);
+      dock.append(el("p","Choose a button to explore. Drag "+Places[place].subject+" to turn it.","explore-hint"),buttons);
       leave.classList.add("return-control");surface.append(dock,leave);
       document.querySelector("#world").focus({preventScroll:true});
       if(s.phase==="action"){
-        const path=pathFor(s.feature);
-        counts[path]=run.discovery_orders[path].indexOf(s.feature)+1;
+        const path=pathFor(place,s.feature);
+        counts[path]=run.discovery_orders[place][path].indexOf(s.feature)+1;
         stage.play(s.feature);
       }
     }else{
