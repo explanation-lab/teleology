@@ -95,8 +95,9 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   }
   function rotate(amount,source){
     if(place==="hub"){lookOffset=T.MathUtils.clamp(lookOffset+amount,-1,1);return;}
+    const from=yaw;
     yaw=Math.atan2(Math.sin(yaw+amount),Math.cos(yaw+amount));
-    if(source==="keyboard")callbacks.rotate(place,yaw,source);
+    if(source==="keyboard")callbacks.rotate(place,yaw,source,from,amount,Math.abs(amount));
   }
   function onHardware(e){
     if(!control||operation||journey)return false;
@@ -112,26 +113,35 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   canvas.addEventListener("pointerdown",e=>{
     if(e.button!==0||!e.isPrimary||(!canLook&&!allowInput)||journey)return;
     if(drag)return;
-    drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,moved:false,id:e.pointerId};
+    drag={x:e.clientX,y:e.clientY,lastX:e.clientX,startYaw:yaw,delta:0,travel:0,moved:false,id:e.pointerId,input:e.pointerType};
     canvas.setPointerCapture(e.pointerId);
   });
-  function cancelDrag(e){if(drag?.id===e.pointerId)drag=null;}
+  function finishDrag(tapped=false){
+    if(!drag)return;
+    const gesture=drag;drag=null;
+    if(!allowInput||!stations[place])return;
+    if(gesture.travel>0)callbacks.rotate(place,yaw,gesture.input,gesture.startYaw,gesture.delta,gesture.travel);
+    else if(tapped&&!gesture.moved)callbacks.miss(place,gesture.input);
+  }
+  function cancelDrag(e){if(drag?.id===e.pointerId)finishDrag();}
   canvas.addEventListener("lostpointercapture",cancelDrag);
   canvas.addEventListener("pointercancel",cancelDrag);
   canvas.addEventListener("pointermove",e=>{
     if(drag&&drag.id===e.pointerId){
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=7)drag.moved=true;
-      if(drag.moved){rotate((drag.lastX-e.clientX)/width*5.2,"pointer");drag.lastX=e.clientX;}
+      if(drag.moved){
+        const delta=(drag.lastX-e.clientX)/width*5.2;
+        drag.delta+=delta;drag.travel+=Math.abs(delta);drag.lastX=e.clientX;rotate(delta,"pointer");
+      }
     }
     canvas.style.cursor=drag?.moved?"grabbing":(onHardware(e)?"pointer":canLook||allowInput?"grab":"");
   });
   canvas.addEventListener("pointerup",e=>{
     if(!drag||drag.id!==e.pointerId)return;
-    const {moved,startYaw}=drag;drag=null;
-    if(moved){if(stations[place]&&Math.abs(yaw-startYaw)>.015)callbacks.rotate(place,yaw,e.pointerType);return;}
-    if(allowInput&&stations[place])callbacks.miss(place,e.pointerType);
+    finishDrag(true);
   });
-  canvas.addEventListener("keydown",e=>{
+  document.addEventListener("keydown",e=>{
+    if(e.target!==canvas&&!e.target.closest?.(".path-button"))return;
     if(!allowInput||journey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
     e.preventDefault();rotate(e.key==="ArrowLeft"?-.26:.26,"keyboard");
   });
@@ -151,7 +161,7 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
     stations[place]?.tick(null,0,clock);
     journey=null;place=to;allowInput=interactive;canLook=pan;panAcross=orbit;onOrbitEnd=onOrbitComplete;panTime=0;lookOffset=0;yaw=0;drag=null;
     canvas.tabIndex=interactive?0:-1;
-    canvas.setAttribute("aria-label",interactive?"Exploration scene. Use the arrow keys to look around. Use the two exploration buttons to make a discovery.":"Willow Valley scene");
+    canvas.setAttribute("aria-label",interactive?"Exploration scene. Drag or use the arrow keys to turn. Choose any of the four buttons to explore.":"Willow Valley scene");
     for(const id of Object.keys(stations))stations[id].root.visible=to==="hub"||id===to;
     if(interactive&&stations[to]){
       visitor.set(to,"waiting");visitor.dock(cable.docks[to],cable.yaw);visitor.tick(0,true);
@@ -189,8 +199,9 @@ async function openTrail(callbacks, completedOutcomes, reviewing) {
   function pause(){active=false;lastFrame=null;cancelAnimationFrame(raf);raf=0;}
   function resume(){active=true;lastFrame=null;if(!raf&&!document.hidden)raf=requestAnimationFrame(draw);}
   document.addEventListener("visibilitychange",()=>{
-    lastFrame=null;if(document.hidden){cancelAnimationFrame(raf);raf=0;}else if(active&&!raf)raf=requestAnimationFrame(draw);
+    lastFrame=null;if(document.hidden){finishDrag();cancelAnimationFrame(raf);raf=0;}else if(active&&!raf)raf=requestAnimationFrame(draw);
   });
+  window.addEventListener("pagehide",()=>finishDrag());
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();interrupt();pause();callbacks.failure();});
   function draw(now){
     raf=0;if(!active||document.hidden)return;
