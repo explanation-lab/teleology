@@ -76,16 +76,21 @@ function makeVisitor(valley) {
     oval(hand,skin,0,.080,0,.078,.088,.049);
     // The rounded fingertips overlap at their bases and follow the palm as a unit.
     const lengths=[.048,.055,.053,.042];
-    lengths.forEach((length,i)=>{
+    const fingers=lengths.map((length,i)=>{
       const digit=oval(hand,skin,side*(i-1.5)*.034,.139,0,.023,length,.032);
-      digit.rotation.x=.13;digit.rotation.z=-side*(i-1.5)*.055;
+      digit.rotation.x=.13;digit.rotation.z=-side*(i-1.5)*.055;return digit;
     });
-    const thumb=oval(hand,skin,-side*.069,.078,.013,.029,.055,.030);
-    thumb.rotation.z=side*.60;
+    const thumbBase=oval(hand,skin,0,0,0,.034,.048,.034);
+    const thumbPad=oval(hand,skin,0,0,0,.033,.043,.027);
+    const up=v(0,1,0);
+    function thumbSegment(m,a,b){
+      const delta=b.clone().sub(a);m.position.copy(a).lerp(b,.5);
+      m.scale.y=delta.length()*.5+.022;m.quaternion.setFromUnitVectors(up,delta.normalize());
+    }
     const normal=v(),tangent=v(),across=v(),bend=v(),center=v(),axis=v(),elbow=v(),wrist=v();
     const handX=v(),handY=v(),handZ=v(),basis=new T.Matrix4();
     const upper=.39,lower=.35;
-    return (shoulder,goal,pole,direction,palmNormal,pose)=>{
+    return (shoulder,goal,pole,direction,palmNormal,pose,grip)=>{
       axis.subVectors(goal,shoulder);
       const reach=T.MathUtils.clamp(axis.length(),.14,upper+lower-.007);
       axis.normalize();wrist.copy(shoulder).addScaledVector(axis,reach);
@@ -113,19 +118,36 @@ function makeVisitor(valley) {
       hand.position.copy(wrist);handY.copy(lowerDir).normalize().lerp(direction,pose).normalize();
       handX.crossVectors(handY,palmNormal).normalize();handZ.crossVectors(handX,handY);
       hand.quaternion.setFromRotationMatrix(basis.makeBasis(handX,handY,handZ));
+      // The palm and curled fingers cradle the reverse. The thumb pad presses the face.
+      const base=v(-side*.032,.048,.012).lerp(v(side*.034,.066,.014),grip);
+      const joint=v(-side*.059,.084,.027).lerp(v(side*.029,.112,.076),grip);
+      const pad=v(-side*.080,.119,.032).lerp(v(-side*.052,.141,.068),grip);
+      thumbSegment(thumbBase,base,joint);thumbSegment(thumbPad,joint,pad);
+      fingers.forEach((finger,i)=>{
+        finger.position.z=-.014*grip;
+        finger.rotation.x=.13+(.35+.07*i)*grip;
+      });
     };
   }
   const arms=[makeArm(-1),makeArm(1)];
   const paper=group(root),paperInk=sheet(640,416);
   const paperMaterial=new T.MeshBasicMaterial({map:paperInk.tex});
-  mesh(paper,new T.PlaneGeometry(.65,.42),paperMaterial);
+  mesh(paper,new T.PlaneGeometry(.65,.42,24,4),paperMaterial);
   const back=sheet(320,208),backInk=back.ctx;
   backInk.fillStyle="#f6e8bd";backInk.fillRect(0,0,320,208);backInk.fillStyle="#406a5a";
   backInk.font="italic 31px Georgia";backInk.fillText("Rowan",34,101);
   backInk.strokeStyle="#ac9c75";backInk.strokeRect(258,21,37,45);backInk.fillStyle="#c7744f";backInk.fillRect(263,26,27,35);
   back.tex.needsUpdate=true;
-  const paperBack=mesh(paper,new T.PlaneGeometry(.65,.42),new T.MeshBasicMaterial({map:back.tex}),0,0,-.002);
+  const paperBack=mesh(paper,new T.PlaneGeometry(.65,.42,24,4),new T.MeshBasicMaterial({map:back.tex}),0,0,-.002);
   paperBack.rotation.y=Math.PI;
+  for(const [index,page] of paper.children.entries()){
+    const pos=page.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const bend=.024*(1-(pos.getX(i)/.325)**2);
+      pos.setZ(i,index?-bend:bend);
+    }
+    page.geometry.computeVertexNormals();
+  }
   function writePaper(message){
     const c=paperInk.ctx;c.fillStyle="#fff2cc";c.fillRect(0,0,640,416);
     c.fillStyle="#356257";c.font="bold 42px Georgia";c.fillText("To Rowan",42,67);
@@ -137,14 +159,17 @@ function makeVisitor(valley) {
     }
     paperInk.tex.needsUpdate=true;
   }
-  let mode="welcome",site="hub",age=0,speaking=false,gesture=0;
+  // The address faces the participant. The handwritten side faces Rowan.
+  paper.children[0].material=paperBack.material;paperBack.material=paperMaterial;
+  const pickup=v(-1.28,1.30,1.20),reading=v(-1.30,1.54,1.04);
+  let mode="welcome",site="hub",age=0,speaking=false,gesture=0,hatchPan=0,readCamera=0;
   const target=v(),gaze=v();
   function pointAt(worldPoint){
     root.worldToLocal(target.copy(worldPoint));
     gaze.copy(target).sub(v(-1.31,2.02,.59)).normalize();
   }
   function set(place,phase,message=""){
-    mode=phase;site=place;age=0;speaking=false;gesture=0;root.visible=true;setSign(place);writePaper(message);
+    mode=phase;site=place;age=0;hatchPan=0;readCamera=0;speaking=false;gesture=0;root.visible=true;setSign(place);writePaper(message);
     paper.visible=phase==="receipt";
   }
   function dock(position,yaw){
@@ -165,7 +190,10 @@ function makeVisitor(valley) {
     }
     // Keep the eye and the horizon fixed within the cabin, even as it docks.
     const eye=root.localToWorld(v(.10,2.55,3.58));
-    const look=root.localToWorld(mode==="ladder"?v(.91,.80,.33):v(0,mode==="preview"?1.31:1.45,0));
+    const target=v(0,mode==="preview"?1.31:1.45,0);
+    if(mode==="ladder")target.lerp(v(1.56,.14,1.35),hatchPan);
+    if(mode==="receipt")target.lerp(v(-.69,1.52,.58),readCamera);
+    const look=root.localToWorld(target);
     const fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(27))*Math.max(1,1.52/aspect)));
     return {eye,look,fov};
   }
@@ -173,24 +201,26 @@ function makeVisitor(valley) {
     age+=dt;
     const boarding=mode==="welcome"?1:mode==="ride"&&site==="hub"&&!reduced?1-ramp(age,0,.60):0;
     lift.update(mode,operation,climb,boarding);
-    const give=reduced?1:ramp(age,0,1.38);
+    const give=reduced?1:ramp(age,.08,1.02),grip=mode==="receipt"?(reduced?1:ramp(age,.97,1.24)):0;
+    const liftNote=reduced?1:ramp(age,1.26,2.08);readCamera=reduced?1:ramp(age,.12,1.65);
     const desired=speaking?1:0;
     gesture=reduced?desired:T.MathUtils.damp(gesture,desired,5,dt);
     const point=mode==="preview"?gesture:0,read=mode==="receipt"?give:0;
     // Hold the greeting through the first sentences, then let the hand rest.
     const wave=mode==="welcome"?gesture*(reduced?1:1-ramp(age,4.2,5.4)):0;
-    body.rotation.y=mode==="welcome"?.50:.13+point*1.27;
+    const looking=mode==="message"?.84*(reduced?1:ramp(age,0,.78)):point;
+    body.rotation.y=mode==="welcome"?.50:.13+looking*1.27;
     torso.rotation.z=reduced?0:.016*Math.sin(age*1.8);
     const headYaw=T.MathUtils.clamp(Math.atan2(gaze.x,gaze.z)-1.40,-1.15,1.15);
     face.rotation.order="YXZ";
-    face.rotation.set(read*.45+point*Math.asin(-gaze.y),-.07+point*(headYaw+.07),read*.06);
-    mouth.scale.y=.006+(speaking&&!reduced?.024*Math.sin(age*8.5)**2:0);
+    face.rotation.set(read*.45+looking*Math.asin(-gaze.y),-.07+looking*(headYaw+.07),read*.06);
+    const voicing=speaking||age<2.1&&["message","lock","take_key","open_window"].includes(mode);
+    mouth.scale.y=.006+(voicing&&!reduced?.024*Math.sin(age*8.5)**2:0);
     const blink=1-.91*Math.exp(-Math.pow(((age+1.3)%4.7-.11)/.056,2));eyes.forEach(e=>e.scale.y=blink);
     root.updateWorldMatrix(true,true);
-    paper.position.lerpVectors(v(.44,.83,2.15),v(-1.25,1.48,1.03),give);
     if(mode==="receipt"){
-      paper.position.y+=.22*Math.sin(Math.PI*give);const turn=reduced?1:ramp(age,1.42,2.26);
-      paper.rotation.set(-.55+.32*give,-.16*give+Math.PI*turn,-.11+.16*give);
+      paper.position.lerpVectors(v(.08,.96,2.07),pickup,give).lerp(reading,liftNote);
+      paper.rotation.set(-.27-.19*liftNote,.04-.10*liftNote,-.07*(1-give));
     }
     for(const [i,side] of [-1,1].entries()){
       const shoulder=root.worldToLocal(torso.localToWorld(v(side*.26,.51,0)));
@@ -210,12 +240,15 @@ function makeVisitor(valley) {
         pose=wave+point;
       }
       if(mode==="receipt"){
-        wrist.lerp(paper.position.clone().add(v(side*.32,-.23,.016)),give);
-        direction.lerp(v(-side*.27,.96,0),give);palmNormal.lerp(v(0,0,1),give);pose=give;
+        const offset=v(side*.347,-.245,-.047).applyQuaternion(paper.quaternion);
+        const contact=(give<1?pickup:paper.position).clone().add(offset);
+        wrist.lerp(contact,give);
+        direction.lerp(v(0,1,0).applyQuaternion(paper.quaternion),give);
+        palmNormal.lerp(v(0,0,1).applyQuaternion(paper.quaternion),give);pose=give;
       }
-      arms[i](shoulder,wrist,pole,direction.normalize(),palmNormal.normalize(),pose);
+      arms[i](shoulder,wrist,pole,direction.normalize(),palmNormal.normalize(),pose,grip);
     }
-    return mode==="receipt"&&give>=1;
+    return mode==="receipt"&&liftNote>=1;
   }
-  return {root,set,dock,camera,tick,pointAt,mouthPosition(out){return face.localToWorld(out.set(0,-.11,.244));},speaking(value){speaking=value;},targets:lift.targets};
+  return {root,set,dock,camera,tick,pointAt,mouthPosition(out){return face.localToWorld(out.set(0,-.11,.244));},speaking(value){speaking=value;},setHatchPan(u){hatchPan=u;},mark:lift.mark,controlPoint:lift.controlPoint,targets:lift.targets};
 }

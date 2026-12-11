@@ -9,7 +9,7 @@
 #review-panel button{border-radius:6px;font:inherit;padding:4px 10px;font-weight:770;min-height:30px}
 #review-panel button:disabled{opacity:.45}
 
-#review-tools #review-labels{display:flex;align-items:center;gap:7px;padding:3px 0}
+#review-tools :is(#review-labels,#review-regions){display:flex;align-items:center;gap:7px;padding:3px 0}
 #review-labels input{width:18px;height:18px;accent-color:#164b66}
 .cover-pictures .card span{visibility:hidden}
 

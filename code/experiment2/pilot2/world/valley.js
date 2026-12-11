@@ -5,7 +5,7 @@ function createValleyScene(renderer) {
   scene.fog=new T.FogExp2(0xa4ccd2,.0062);
   ValleyFinish.daylight(renderer,scene);
   const camera=new T.PerspectiveCamera(42,1,.06,235);
-  scene.add(new T.HemisphereLight(0xd4edff,0xc1a477,.88));
+  const skyFill=new T.HemisphereLight(0xd4edff,0xc1a477,.88);scene.add(skyFill);
   const sun=new T.DirectionalLight(0xfff1da,2.35);
   sun.position.set(-30,56,24);sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-43,right:43,top:42,bottom:-42,near:1,far:124});
@@ -94,6 +94,7 @@ function createValleyScene(renderer) {
   }
   terrain.setAttribute("color",new T.Float32BufferAttribute(col,3));terrain.computeVertexNormals();
   const land=new T.Mesh(terrain,Object.assign(ValleyFinish.surface("grass",94,76).clone(),{vertexColors:true}));land.receiveShadow=true;scene.add(land);
+  let riverSurface;
   function ribbon(points,width,color,water=false) {
     const curve=new T.CatmullRomCurve3(points.map(([x,z])=>V(x,0,z))), pos=[],idx=[],uv=[];
     for(let i=0;i<=110;i++){
@@ -106,6 +107,7 @@ function createValleyScene(renderer) {
     }
     const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     const m=new T.Mesh(g,ValleyFinish.surface(water?"water":"path").clone());
+    if(water){riverSurface=m.material;riverSurface.normalMap=riverSurface.normalMap.clone();}
     m.material.color.set(color);m.material.side=T.DoubleSide;m.receiveShadow=true;scene.add(m);return curve;
   }
   ribbon(Array.from({length:37},(_,i)=>{const x=-68+i*3.8;return [x,stream(x)];}),1,0x159daa,true);
@@ -116,12 +118,22 @@ function createValleyScene(renderer) {
     [[-2,-4],[-9,-4],[-15,-5],[-23.5,-8.5]], [[-5,-8],[-10,-12],[-13,-18],[-18.7,-26]],
     [[-2,-4],[4,-6],[10,-9],[14.1,-20.2]]];
   roads.forEach((r,i)=>ribbon(r,i===0?.85:.56,0xedbb79));
+  function clearingEdge(x,z,h){
+    // Leave a complete camera orbit around the animal and the workbench.
+    for(const [cx,cz,r] of [[-6.8,-12.2,14.6],[4.05,17.4,7.7]]){
+      const dx=x-cx,dz=z-cz,d=Math.hypot(dx,dz),edge=r+h*.39;
+      if(d>0&&d<edge){x=cx+dx*edge/d;z=cz+dz*edge/d;}
+    }
+    return [x,z];
+  }
   function pine(x,z,h){
+    [x,z]=clearingEdge(x,z,h);
     const y=elevation(x,z);shape("log",x,y+.24*h,z,h*.054,h*.48,h*.054,0x937358);
     const green=[0x226956,0x308257,0x428b53][Math.floor(random()*3)];
     for(let i=0;i<3;i++)shape("bough",x,y+h*(.45+.19*i),z,h*(.30-.061*i),h*(.63-.075*i),h*(.29-.06*i),green,0,i*.19);
   }
   function oak(x,z,h){
+    [x,z]=clearingEdge(x,z,h);
     const y=elevation(x,z);shape("log",x,y+h*.31,z,h*.077,h*.64,h*.077,0x90714e);
     for(const [dx,dy,dz,r] of [[-.21,.70,.02,.28],[.19,.75,-.08,.30],[0,.93,.04,.35],[.04,.72,.20,.29]]){
       shape("crown",x+h*dx,y+h*dy,z+h*dz,r*h,r*h*1.11,r*h,dy>.8?0x91b743:0x519348,0,random(),0);}
@@ -186,11 +198,11 @@ function createValleyScene(renderer) {
     for(const s of [-1,1])shape("box",x+s*(w*.5-.05),y+h*.5,z+d*.5+.035,.10,h,.11,0xb09676);
   }
   cottage(-5.5,9.1,2.1,2.25,1.66,0xc75036,0xffdfad);
-  cottage(4.65,13.1,2.45,2.15,1.7,0x247d82,0xf1d6a3);
+  cottage(4.65,9.25,2.45,2.15,1.7,0x247d82,0xf1d6a3);
   cottage(-2.7,15.2,2.18,2.3,1.55,0xd0643d,0xf2d3a2);
   cottage(7,-3.5,1.9,1.85,1.52,0xad483b,0xf8dfb2);
   // Fence rails, stone thresholds and planted dooryards give the village human scale.
-  for(const [x,z] of [[-5.5,9.1],[4.65,13.1],[-2.7,15.2],[7,-3.5]]) {
+  for(const [x,z] of [[-5.5,9.1],[4.65,9.25],[-2.7,15.2],[7,-3.5]]) {
     for(const side of [-1,1]) {
       const start=x+side*1.40;
       for(let j=0;j<7;j++){
@@ -239,7 +251,7 @@ function createValleyScene(renderer) {
   // Wooden waymarkers at each turn-off spell out the same place names as the script.
   function sign(site,name) {
     const ridge=site===sites.A4,echo=site===sites.A5;
-    const x=site.x-(ridge?4.68:echo?2.44:2.65),z=site.z+(ridge?.60:echo?.37:-2.25),y=elevation(x,z);
+    const x=site.x-(ridge?4.68:echo?2.44:6.8),z=site.z+(ridge?.60:echo?.37:-6.65),y=elevation(x,z);
     shape("box",x,y+.67,z,.16,1.36,.17,0x8b7659);
     const c=document.createElement("canvas");c.width=512;c.height=114;
     const ctx=c.getContext("2d");ctx.fillStyle=ridge?"#1d5050":"#5c7869";ctx.fillRect(0,0,512,114);
@@ -260,5 +272,11 @@ function createValleyScene(renderer) {
     items.forEach(([matrix,color],i)=>{inst.setMatrixAt(i,matrix);inst.setColorAt(i,color);});
     inst.castShadow=inst.receiveShadow=true;scene.add(inst);
   }
-  return {scene,camera,sites,elevation,wheel,lightAt};
+  function breeze(time){
+    if(riverSurface?.normalMap)riverSurface.normalMap.offset.set(time*.022,time*.006);
+  }
+  function shadeForNote(active){
+    sun.intensity=active?1.35:2.35;skyFill.intensity=active?.63:.88;fill.intensity=active?.55:.83;
+  }
+  return {scene,camera,sites,elevation,wheel,lightAt,breeze,shadeForNote};
 }
